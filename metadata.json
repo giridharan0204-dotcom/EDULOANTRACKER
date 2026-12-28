@@ -1,0 +1,6 @@
+{
+  "name": "EduFin",
+  "description": "Smart Banking for Brighter Futures — Integrated education loan and financial assistance platform connecting students and bank officers.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

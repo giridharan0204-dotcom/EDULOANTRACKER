@@ -1,0 +1,302 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated EduFin user profile storing display details and platform role. Passwords are never stored here.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching the document ID.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Full display name of the user.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified email address of the user.",
+          "minLength": 5,
+          "maxLength": 120,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "role": {
+          "type": "string",
+          "description": "Platform role assigned by trusted source.",
+          "enum": ["student", "officer"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": ["uid", "name", "email", "role", "createdAt", "updatedAt"]
+    },
+    "AuthorizedOfficer": {
+      "title": "AuthorizedOfficer",
+      "description": "Allowlist document granting a specific Firebase Auth UID Bank Officer access.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the authorized bank officer.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "description": "Display name of the bank officer.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Email address of the bank officer.",
+          "minLength": 5,
+          "maxLength": 120,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "addedBy": {
+          "type": "string",
+          "description": "UID of the administrator who authorized this officer.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when officer authorization was granted."
+        }
+      },
+      "required": ["uid", "name", "email", "addedBy", "createdAt"]
+    },
+    "LoanApplication": {
+      "title": "LoanApplication",
+      "description": "Education loan application submitted by a student and reviewed by authorized bank officers.",
+      "type": "object",
+      "properties": {
+        "applicationId": {
+          "type": "string",
+          "description": "Unique generated application identifier matching document ID.",
+          "minLength": 6,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student applicant.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentName": {
+          "type": "string",
+          "description": "Full name of the student applicant.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Applicant email address.",
+          "minLength": 5,
+          "maxLength": 120,
+          "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+        },
+        "college": {
+          "type": "string",
+          "description": "Institution or university name.",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "course": {
+          "type": "string",
+          "description": "Degree or academic program name.",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "courseDuration": {
+          "type": "number",
+          "description": "Duration of the course in years (1 to 10)."
+        },
+        "familyIncome": {
+          "type": "number",
+          "description": "Annual family income in INR (0 to 100000000)."
+        },
+        "loanAmount": {
+          "type": "number",
+          "description": "Requested loan amount in INR (1000 to 50000000)."
+        },
+        "tenure": {
+          "type": "number",
+          "description": "Requested repayment tenure in years (1 to 30)."
+        },
+        "purpose": {
+          "type": "string",
+          "description": "Purpose and planned breakdown of the education loan.",
+          "minLength": 5,
+          "maxLength": 500
+        },
+        "applicationDate": {
+          "type": "string",
+          "format": "date",
+          "description": "ISO date (YYYY-MM-DD) when the application was submitted.",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "status": {
+          "type": "string",
+          "description": "Current workflow state of the application.",
+          "enum": ["Pending", "Under Review", "Approved", "Rejected"]
+        },
+        "remarks": {
+          "type": "string",
+          "description": "Bank officer review remarks visible to the student.",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "eligibilityBand": {
+          "type": "string",
+          "description": "Illustrative rule-based eligibility band computed at submission.",
+          "enum": ["Strong", "Moderate", "Review Required"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when application was submitted."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when application was last updated."
+        }
+      },
+      "required": [
+        "applicationId",
+        "studentId",
+        "studentName",
+        "email",
+        "college",
+        "course",
+        "courseDuration",
+        "familyIncome",
+        "loanAmount",
+        "tenure",
+        "purpose",
+        "applicationDate",
+        "status",
+        "remarks",
+        "eligibilityBand",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StatusHistory": {
+      "title": "StatusHistory",
+      "description": "Immutable audit record tracking every status transition or officer remark update on a loan application.",
+      "type": "object",
+      "properties": {
+        "historyId": {
+          "type": "string",
+          "description": "Unique identifier matching document ID.",
+          "minLength": 6,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "applicationId": {
+          "type": "string",
+          "description": "Reference to the parent loanApplications document ID.",
+          "minLength": 6,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "studentId": {
+          "type": "string",
+          "description": "Owner UID copied from parent application for secure scoped list queries.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "previousStatus": {
+          "type": "string",
+          "description": "Prior status before this transition.",
+          "enum": ["None", "Pending", "Under Review", "Approved", "Rejected"]
+        },
+        "newStatus": {
+          "type": "string",
+          "description": "Status recorded by this transition.",
+          "enum": ["Pending", "Under Review", "Approved", "Rejected"]
+        },
+        "changedBy": {
+          "type": "string",
+          "description": "Firebase Auth UID of the actor performing the change.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "changedByName": {
+          "type": "string",
+          "description": "Display name of the actor performing the change.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "note": {
+          "type": "string",
+          "description": "Remark or transition summary.",
+          "minLength": 0,
+          "maxLength": 1000
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the transition."
+        }
+      },
+      "required": [
+        "historyId",
+        "applicationId",
+        "studentId",
+        "previousStatus",
+        "newStatus",
+        "changedBy",
+        "changedByName",
+        "note",
+        "timestamp"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles storing display name, email, and role. Readable only by owner or authorized bank officers."
+    },
+    "/officers/{officerId}": {
+      "schema": { "$ref": "#/entities/AuthorizedOfficer" },
+      "description": "Trusted allowlist of authorized bank officer UIDs managed exclusively by the bootstrapped administrator."
+    },
+    "/loanApplications/{applicationId}": {
+      "schema": { "$ref": "#/entities/LoanApplication" },
+      "description": "Education loan applications submitted by students. Scoped reads restrict students to their own documents; officers can review and update status/remarks."
+    },
+    "/statusHistory/{historyId}": {
+      "schema": { "$ref": "#/entities/StatusHistory" },
+      "description": "Immutable audit log of loan application submissions, status transitions, and officer remarks."
+    }
+  }
+}
