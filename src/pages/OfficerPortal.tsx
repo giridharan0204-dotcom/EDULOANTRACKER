@@ -15,8 +15,11 @@ import {
 } from 'recharts';
 import {
   Calculator,
+  CheckCircle2,
+  Clock,
   Database,
   FileSpreadsheet,
+  FileText,
   GraduationCap,
   Home,
   LayoutDashboard,
@@ -28,7 +31,9 @@ import {
   ShieldCheck,
   Trash2,
   Users,
+  Wallet,
   X,
+  XCircle,
 } from 'lucide-react';
 import {
   LoanStatus,
@@ -49,6 +54,7 @@ import {
   seedDemoApplications,
   subscribeToAllApplications,
   subscribeToOfficers,
+  updateLoanApplicationReview,
 } from '../services/firestoreService';
 import {
   firebaseProjectId,
@@ -104,6 +110,13 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
   const [statusFilter, setStatusFilter] = useState<'All' | LoanStatus>('All');
   const [selectedApp, setSelectedApp] = useState<LoanApplication | null>(null);
 
+  // Quick table Approve/Reject confirmation state
+  const [quickDecision, setQuickDecision] = useState<{
+    application: LoanApplication;
+    newStatus: LoanStatus.APPROVED | LoanStatus.REJECTED;
+  } | null>(null);
+  const [quickSaving, setQuickSaving] = useState(false);
+
   // Admin officer add form
   const [newOfficerUid, setNewOfficerUid] = useState('');
   const [newOfficerName, setNewOfficerName] = useState('');
@@ -158,13 +171,33 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
     const totalRequested = applications.reduce((sum, a) => sum + (a.loanAmount || 0), 0);
 
     const distributionData = [
-      { name: 'Pending', value: pendingInitial, amount: applications.filter((a) => a.status === LoanStatus.PENDING).reduce((s, a) => s + a.loanAmount, 0), color: STATUS_COLORS[LoanStatus.PENDING] },
-      { name: 'Under Review', value: underReview, amount: applications.filter((a) => a.status === LoanStatus.UNDER_REVIEW).reduce((s, a) => s + a.loanAmount, 0), color: STATUS_COLORS[LoanStatus.UNDER_REVIEW] },
-      { name: 'Approved', value: approved, amount: applications.filter((a) => a.status === LoanStatus.APPROVED).reduce((s, a) => s + a.loanAmount, 0), color: STATUS_COLORS[LoanStatus.APPROVED] },
-      { name: 'Rejected', value: rejected, amount: applications.filter((a) => a.status === LoanStatus.REJECTED).reduce((s, a) => s + a.loanAmount, 0), color: STATUS_COLORS[LoanStatus.REJECTED] },
+      {
+        name: 'Pending',
+        value: pendingInitial,
+        amount: applications.filter((a) => a.status === LoanStatus.PENDING).reduce((s, a) => s + a.loanAmount, 0),
+        color: STATUS_COLORS[LoanStatus.PENDING],
+      },
+      {
+        name: 'Under Review',
+        value: underReview,
+        amount: applications.filter((a) => a.status === LoanStatus.UNDER_REVIEW).reduce((s, a) => s + a.loanAmount, 0),
+        color: STATUS_COLORS[LoanStatus.UNDER_REVIEW],
+      },
+      {
+        name: 'Approved',
+        value: approved,
+        amount: applications.filter((a) => a.status === LoanStatus.APPROVED).reduce((s, a) => s + a.loanAmount, 0),
+        color: STATUS_COLORS[LoanStatus.APPROVED],
+      },
+      {
+        name: 'Rejected',
+        value: rejected,
+        amount: applications.filter((a) => a.status === LoanStatus.REJECTED).reduce((s, a) => s + a.loanAmount, 0),
+        color: STATUS_COLORS[LoanStatus.REJECTED],
+      },
     ];
 
-    return { total, pending, submitted: pendingInitial, underReview, approved, rejected, totalRequested, distributionData };
+    return { total, pending, pendingInitial, underReview, approved, rejected, totalRequested, distributionData };
   }, [applications]);
 
   const filteredApplications = useMemo(() => {
@@ -179,6 +212,37 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
       return matchesStatus && matchesSearch;
     });
   }, [applications, searchTerm, statusFilter]);
+
+  const handleConfirmQuickDecision = async () => {
+    if (!quickDecision || quickSaving) return;
+    setQuickSaving(true);
+    try {
+      const { application, newStatus } = quickDecision;
+      const defaultNote =
+        newStatus === LoanStatus.APPROVED
+          ? 'Approved via Bank Officer dashboard.'
+          : 'Rejected via Bank Officer dashboard. Contact your officer for further details.';
+
+      await updateLoanApplicationReview({
+        officer: user,
+        officerName: profile.name,
+        application,
+        newStatus,
+        remarks: application.remarks?.trim() || defaultNote,
+      });
+
+      onNotify(
+        'success',
+        `Application ${newStatus}`,
+        `${application.applicationId} updated in Firestore.`
+      );
+      setQuickDecision(null);
+    } catch (err) {
+      onNotify('error', 'Decision update failed', getFriendlyErrorMessage(err));
+    } finally {
+      setQuickSaving(false);
+    }
+  };
 
   const handleSeedDemo = async () => {
     if (seeding || !isAdmin) return;
@@ -245,34 +309,46 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
     setSidebarOpen(false);
   };
 
+  const initials = (profile.name || 'O')
+    .split(' ')
+    .map((p) => p[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+  const canActOnRow = (app: LoanApplication) => {
+    const isTerminal = app.status === LoanStatus.APPROVED || app.status === LoanStatus.REJECTED;
+    return !isTerminal || isAdmin;
+  };
+
   return (
-    <div className="min-h-screen bg-slate-50 flex">
+    <div className="min-h-screen bg-[#f4f7fb] flex">
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-navy-950/50 lg:hidden"
+          className="fixed inset-0 z-40 bg-navy-950/60 backdrop-blur-[2px] lg:hidden"
           onClick={() => setSidebarOpen(false)}
           aria-hidden="true"
         />
       )}
 
-      {/* Sidebar */}
+      {/* Fintech Navy Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-navy-900 text-white flex flex-col transform transition-transform duration-200 lg:translate-x-0 lg:static ${
+        className={`fixed inset-y-0 left-0 z-50 w-64 fintech-sidebar-surface text-white flex flex-col transform transition-transform duration-200 lg:translate-x-0 lg:static shrink-0 ${
           sidebarOpen ? 'translate-x-0' : '-translate-x-full'
         }`}
       >
-        <div className="h-16 px-5 flex items-center justify-between border-b border-navy-800 shrink-0">
+        <div className="h-16 px-5 flex items-center justify-between border-b border-white/10 shrink-0">
           <button
             type="button"
             onClick={onGoHome}
-            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-500 rounded"
+            className="focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-400 rounded"
           >
             <EduFinLogo variant="light" />
           </button>
           <button
             type="button"
             onClick={() => setSidebarOpen(false)}
-            className="lg:hidden p-1.5 rounded-lg text-slate-300 hover:bg-navy-800"
+            className="lg:hidden p-1.5 rounded-lg text-slate-300 hover:bg-white/10"
             aria-label="Close sidebar"
           >
             <X className="w-5 h-5" />
@@ -291,10 +367,10 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
                 key={item.id}
                 type="button"
                 onClick={() => handleSelectTab(item.id)}
-                className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium transition-colors whitespace-nowrap ${
+                className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 whitespace-nowrap ${
                   active
-                    ? 'bg-teal-700 text-white'
-                    : 'text-slate-300 hover:bg-navy-800 hover:text-white'
+                    ? 'bg-teal-600 text-white shadow-sm'
+                    : 'text-slate-300 hover:bg-white/10 hover:text-white'
                 }`}
               >
                 <Icon className="w-4 h-4 shrink-0" aria-hidden="true" />
@@ -303,14 +379,14 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
             );
           })}
 
-          <div className="pt-5 mt-5 border-t border-navy-800">
+          <div className="pt-5 mt-5 border-t border-white/10">
             <p className="px-3 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               Preview Flow
             </p>
             <button
               type="button"
               onClick={onSwitchToStudent}
-              className="w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium text-teal-300 hover:bg-navy-800 transition-colors whitespace-nowrap"
+              className="w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-teal-300 hover:bg-white/10 transition-colors whitespace-nowrap"
             >
               <GraduationCap className="w-4 h-4 shrink-0" aria-hidden="true" />
               <span>Student Portal</span>
@@ -318,29 +394,43 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
           </div>
         </nav>
 
-        <div className="p-4 border-t border-navy-800 space-y-2 shrink-0">
-          <button
-            type="button"
-            onClick={onGoHome}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-navy-800 hover:text-white transition-colors"
-          >
-            <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Back to Home</span>
-          </button>
-          <button
-            type="button"
-            onClick={onRequestLogout}
-            className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-navy-800 hover:text-white transition-colors"
-          >
-            <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
-            <span>Logout</span>
-          </button>
+        <div className="p-4 border-t border-white/10 space-y-3 shrink-0">
+          <div className="flex items-center gap-3 px-2 py-2 rounded-xl bg-white/5 border border-white/10">
+            <div className="w-8 h-8 rounded-lg bg-teal-600/30 border border-teal-400/30 text-teal-200 font-display text-xs font-bold flex items-center justify-center shrink-0">
+              {initials}
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-white truncate">{profile.name}</p>
+              <p className="text-[11px] text-teal-300 truncate">
+                {isAdmin ? 'Lead Officer (Admin)' : 'Bank Officer'}
+              </p>
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <button
+              type="button"
+              onClick={onGoHome}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+            >
+              <Home className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Back to Home</span>
+            </button>
+            <button
+              type="button"
+              onClick={onRequestLogout}
+              className="w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white transition-colors"
+            >
+              <LogOut className="w-4 h-4 shrink-0" aria-hidden="true" />
+              <span>Logout</span>
+            </button>
+          </div>
         </div>
       </aside>
 
       {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="h-16 bg-white border-b border-slate-200 px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0">
+        <header className="h-16 bg-white/95 backdrop-blur-sm border-b border-slate-200/80 px-4 sm:px-6 flex items-center justify-between gap-4 shrink-0 sticky top-0 z-30">
           <div className="flex items-center gap-3 min-w-0">
             <button
               type="button"
@@ -358,15 +448,7 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
             </p>
           </div>
 
-          <div className="flex items-center gap-4 shrink-0">
-            <div className="hidden sm:block text-right leading-tight">
-              <p className="text-xs font-semibold text-navy-900 truncate max-w-[180px]">
-                {profile.name}
-              </p>
-              <p className="text-[11px] text-teal-700 font-medium">
-                {isAdmin ? 'Lead Officer (Admin)' : 'Bank Officer'}
-              </p>
-            </div>
+          <div className="flex items-center gap-2.5 shrink-0">
             {isAdmin && applications.length === 0 && !loadingApps && (
               <button
                 type="button"
@@ -378,6 +460,13 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
                 <span>Load Demo Data</span>
               </button>
             )}
+            <button
+              type="button"
+              onClick={() => handleSelectTab('applications')}
+              className="px-3.5 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold rounded-lg shadow-sm transition-colors whitespace-nowrap"
+            >
+              Review Queue
+            </button>
           </div>
         </header>
 
@@ -393,62 +482,84 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
             <div className="space-y-6">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl font-bold text-navy-900">Officer Management Dashboard</h1>
+                  <h1 className="font-display text-2xl font-bold text-navy-900 tracking-tight">
+                    Officer Management Dashboard
+                  </h1>
                   <p className="mt-1 text-sm text-slate-600">
-                    All statistics and charts are calculated live from Firestore loan applications.
+                    Portfolio metrics and charts calculated live from Cloud Firestore.
                   </p>
                 </div>
-                <div className="flex items-center gap-2.5 shrink-0">
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      disabled={seeding}
-                      onClick={handleSeedDemo}
-                      className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-navy-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors disabled:opacity-60 whitespace-nowrap"
-                    >
-                      {seeding && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                      <span>Seed 4 Fictional Records</span>
-                    </button>
-                  )}
+                {isAdmin && (
                   <button
                     type="button"
-                    onClick={() => handleSelectTab('applications')}
-                    className="px-4 py-2 text-xs font-semibold text-white bg-teal-700 hover:bg-teal-800 rounded-lg transition-colors whitespace-nowrap"
+                    disabled={seeding}
+                    onClick={handleSeedDemo}
+                    className="inline-flex items-center gap-2 px-4 py-2 text-xs font-semibold text-navy-900 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors disabled:opacity-60 self-start sm:self-auto whitespace-nowrap"
                   >
-                    Review Queue
+                    {seeding && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+                    <span>Seed 4 Fictional Records</span>
                   </button>
-                </div>
+                )}
               </div>
 
               {/* 5 Dynamic KPI Cards */}
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
-                <div className="bg-white rounded-xl border border-slate-200 p-5">
-                  <p className="text-xs font-medium text-slate-500">Total Applications</p>
-                  <p className="mt-2 font-mono tabular-nums text-2xl font-bold text-navy-900">
+                <div className="fintech-card fintech-card-hover p-5">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-medium text-slate-500">Total</p>
+                    <div className="w-8 h-8 rounded-lg bg-slate-100 text-navy-800 flex items-center justify-center">
+                      <FileText className="w-4 h-4" aria-hidden="true" />
+                    </div>
+                  </div>
+                  <p className="mt-3 font-mono tabular-nums text-2xl font-bold text-navy-900">
                     {loadingApps ? '—' : metrics.total}
                   </p>
                 </div>
-                <div className="bg-white rounded-xl border border-slate-200 p-5">
-                  <p className="text-xs font-medium text-slate-500">Pending Review</p>
-                  <p className="mt-2 font-mono tabular-nums text-2xl font-bold text-amber-700">
+
+                <div className="fintech-card fintech-card-hover p-5">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-medium text-slate-500">Pending</p>
+                    <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
+                      <Clock className="w-4 h-4" aria-hidden="true" />
+                    </div>
+                  </div>
+                  <p className="mt-3 font-mono tabular-nums text-2xl font-bold text-amber-700">
                     {loadingApps ? '—' : metrics.pending}
                   </p>
                 </div>
-                <div className="bg-white rounded-xl border border-slate-200 p-5">
-                  <p className="text-xs font-medium text-slate-500">Approved</p>
-                  <p className="mt-2 font-mono tabular-nums text-2xl font-bold text-emerald-700">
+
+                <div className="fintech-card fintech-card-hover p-5">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-medium text-slate-500">Approved</p>
+                    <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
+                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                    </div>
+                  </div>
+                  <p className="mt-3 font-mono tabular-nums text-2xl font-bold text-emerald-700">
                     {loadingApps ? '—' : metrics.approved}
                   </p>
                 </div>
-                <div className="bg-white rounded-xl border border-slate-200 p-5">
-                  <p className="text-xs font-medium text-slate-500">Rejected</p>
-                  <p className="mt-2 font-mono tabular-nums text-2xl font-bold text-rose-700">
+
+                <div className="fintech-card fintech-card-hover p-5">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-medium text-slate-500">Rejected</p>
+                    <div className="w-8 h-8 rounded-lg bg-rose-50 text-rose-700 flex items-center justify-center">
+                      <XCircle className="w-4 h-4" aria-hidden="true" />
+                    </div>
+                  </div>
+                  <p className="mt-3 font-mono tabular-nums text-2xl font-bold text-rose-700">
                     {loadingApps ? '—' : metrics.rejected}
                   </p>
                 </div>
-                <div className="col-span-2 md:col-span-1 bg-navy-900 text-white rounded-xl p-5">
-                  <p className="text-xs font-medium text-slate-300">Requested Volume</p>
-                  <p className="mt-2 font-mono tabular-nums text-xl font-bold text-white">
+
+                <div className="col-span-2 md:col-span-1 rounded-[14px] fintech-hero-surface text-white p-5 shadow-md shadow-navy-950/15">
+                  <div className="flex items-center justify-between">
+                    <p className="text-xs font-medium text-slate-300">Requested</p>
+                    <div className="w-8 h-8 rounded-lg bg-white/10 text-teal-300 flex items-center justify-center">
+                      <Wallet className="w-4 h-4" aria-hidden="true" />
+                    </div>
+                  </div>
+                  <p className="mt-3 font-mono tabular-nums text-xl font-bold text-white">
                     {loadingApps ? '—' : formatCompactCurrency(metrics.totalRequested)}
                   </p>
                 </div>
@@ -456,11 +567,11 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
 
               {/* Charts */}
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                <div className="bg-white rounded-xl border border-slate-200 p-6">
+                <div className="fintech-card p-6">
                   <h2 className="text-sm font-bold text-navy-900 mb-1">
                     Application Status Distribution
                   </h2>
-                  <p className="text-xs text-slate-500 mb-4">Count by current review state</p>
+                  <p className="text-xs text-slate-500 mb-4">Count by current review stage</p>
                   <div className="h-64 w-full">
                     {metrics.total === 0 ? (
                       <div className="h-full flex items-center justify-center text-xs text-slate-500">
@@ -475,8 +586,8 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
                             nameKey="name"
                             cx="50%"
                             cy="50%"
-                            innerRadius={56}
-                            outerRadius={88}
+                            innerRadius={58}
+                            outerRadius={90}
                             paddingAngle={3}
                           >
                             {metrics.distributionData
@@ -493,11 +604,11 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
                   </div>
                 </div>
 
-                <div className="bg-white rounded-xl border border-slate-200 p-6">
+                <div className="fintech-card p-6">
                   <h2 className="text-sm font-bold text-navy-900 mb-1">
                     Requested Loan Amount by Status
                   </h2>
-                  <p className="text-xs text-slate-500 mb-4">Total INR exposure across review states</p>
+                  <p className="text-xs text-slate-500 mb-4">Total INR volume across review stages</p>
                   <div className="h-64 w-full">
                     {metrics.total === 0 ? (
                       <div className="h-full flex items-center justify-center text-xs text-slate-500">
@@ -528,7 +639,7 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
                             contentStyle={{
                               backgroundColor: '#FFFFFF',
                               borderColor: '#E2E8F0',
-                              borderRadius: '8px',
+                              borderRadius: '10px',
                               fontSize: '12px',
                             }}
                           />
@@ -545,7 +656,7 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
               </div>
 
               {/* Recent Applications Table */}
-              <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+              <div className="fintech-card overflow-hidden">
                 <div className="px-6 py-4 border-b border-slate-200 flex items-center justify-between gap-4">
                   <h2 className="text-base font-bold text-navy-900">Recent Applications</h2>
                   <button
@@ -558,15 +669,16 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
                 </div>
 
                 {loadingApps ? (
-                  <div className="p-10 flex items-center justify-center gap-2 text-sm text-slate-500">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Loading applications...</span>
+                  <div className="p-6 space-y-3 animate-pulse">
+                    {[1, 2, 3].map((i) => (
+                      <div key={i} className="h-10 bg-slate-100 rounded-lg" />
+                    ))}
                   </div>
                 ) : applications.length === 0 ? (
                   <div className="p-10 text-center">
                     <p className="text-sm font-semibold text-navy-900">No applications in Firestore yet</p>
                     <p className="mt-1 text-xs text-slate-500 max-w-md mx-auto">
-                      Switch to the Student Portal to submit a real loan application, or load 4 fictional demonstration records to preview portfolio analytics.
+                      Switch to the Student Portal to submit a real loan application, or seed 4 fictional records to preview portfolio analytics.
                     </p>
                   </div>
                 ) : (
@@ -579,36 +691,68 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
                           <th className="py-3 px-4 whitespace-nowrap">Institution</th>
                           <th className="py-3 px-4 text-right whitespace-nowrap">Requested</th>
                           <th className="py-3 px-4 whitespace-nowrap">Status</th>
-                          <th className="py-3 px-6 text-right whitespace-nowrap">Action</th>
+                          <th className="py-3 px-6 text-right whitespace-nowrap">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {applications.slice(0, 6).map((app) => (
-                          <tr key={app.applicationId} className="hover:bg-slate-50 transition-colors">
+                          <tr key={app.applicationId} className="hover:bg-slate-50/90 transition-colors">
                             <td className="py-3.5 px-6 font-mono tabular-nums text-xs font-medium text-navy-900 whitespace-nowrap">
                               {app.applicationId}
                             </td>
                             <td className="py-3.5 px-4">
-                              <p className="font-medium text-slate-900">{app.studentName}</p>
+                              <p className="font-semibold text-slate-900">{app.studentName}</p>
                               <p className="text-xs text-slate-500">{app.course}</p>
                             </td>
                             <td className="py-3.5 px-4 text-slate-700 text-xs max-w-[200px] truncate">
                               {app.college}
                             </td>
-                            <td className="py-3.5 px-4 text-right font-mono tabular-nums font-medium text-slate-900 whitespace-nowrap">
+                            <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-navy-900 whitespace-nowrap">
                               {formatCurrency(app.loanAmount)}
                             </td>
                             <td className="py-3.5 px-4 whitespace-nowrap">
                               <StatusBadge status={app.status} />
                             </td>
                             <td className="py-3.5 px-6 text-right whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => setSelectedApp(app)}
-                                className="text-xs font-semibold text-teal-700 hover:text-teal-900"
-                              >
-                                View Details
-                              </button>
+                              <div className="inline-flex items-center gap-1.5">
+                                {canActOnRow(app) && app.status !== LoanStatus.APPROVED && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setQuickDecision({
+                                        application: app,
+                                        newStatus: LoanStatus.APPROVED,
+                                      })
+                                    }
+                                    className="px-2.5 py-1 text-xs font-semibold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-md transition-colors"
+                                    title="Approve application"
+                                  >
+                                    Approve
+                                  </button>
+                                )}
+                                {canActOnRow(app) && app.status !== LoanStatus.REJECTED && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setQuickDecision({
+                                        application: app,
+                                        newStatus: LoanStatus.REJECTED,
+                                      })
+                                    }
+                                    className="px-2.5 py-1 text-xs font-semibold text-rose-800 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-md transition-colors"
+                                    title="Reject application"
+                                  >
+                                    Reject
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedApp(app)}
+                                  className="px-2.5 py-1 text-xs font-semibold text-teal-700 hover:text-teal-900"
+                                >
+                                  Details
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -624,13 +768,15 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
           {tab === 'applications' && (
             <div className="space-y-5">
               <div>
-                <h1 className="text-2xl font-bold text-navy-900">All Loan Applications</h1>
+                <h1 className="font-display text-2xl font-bold text-navy-900 tracking-tight">
+                  All Loan Applications
+                </h1>
                 <p className="mt-1 text-sm text-slate-600">
-                  Search by student name or application ID, filter by status, and review applications directly.
+                  Search by student name or application ID, filter by status, and approve, reject, or review details.
                 </p>
               </div>
 
-              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-white p-4 rounded-xl border border-slate-200">
+              <div className="fintech-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
                 <div className="relative flex-1 max-w-md">
                   <Search className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" aria-hidden="true" />
                   <input
@@ -649,7 +795,7 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
                         key={st}
                         type="button"
                         onClick={() => setStatusFilter(st)}
-                        className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-colors whitespace-nowrap ${
+                        className={`px-3 py-1.5 text-xs font-semibold rounded-md transition-all whitespace-nowrap ${
                           statusFilter === st
                             ? 'bg-white text-navy-900 shadow-sm'
                             : 'text-slate-600 hover:text-navy-900'
@@ -662,11 +808,12 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
                 </div>
               </div>
 
-              <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+              <div className="fintech-card overflow-hidden">
                 {loadingApps ? (
-                  <div className="p-12 flex items-center justify-center gap-2 text-sm text-slate-500">
-                    <Loader2 className="w-4 h-4 animate-spin" />
-                    <span>Syncing applications...</span>
+                  <div className="p-6 space-y-3 animate-pulse">
+                    {[1, 2, 3, 4].map((i) => (
+                      <div key={i} className="h-12 bg-slate-100 rounded-lg" />
+                    ))}
                   </div>
                 ) : filteredApplications.length === 0 ? (
                   <div className="p-12 text-center">
@@ -697,20 +844,20 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
                           <th className="py-3 px-4 text-right whitespace-nowrap">Loan Amount</th>
                           <th className="py-3 px-4 whitespace-nowrap">Pre-Check</th>
                           <th className="py-3 px-4 whitespace-nowrap">Status</th>
-                          <th className="py-3 px-5 text-right whitespace-nowrap">Action</th>
+                          <th className="py-3 px-5 text-right whitespace-nowrap">Actions</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-100">
                         {filteredApplications.map((app) => (
-                          <tr key={app.applicationId} className="hover:bg-slate-50 transition-colors">
+                          <tr key={app.applicationId} className="hover:bg-slate-50/90 transition-colors">
                             <td className="py-3.5 px-5 font-mono tabular-nums text-xs font-medium text-navy-900 whitespace-nowrap">
                               <p>{app.applicationId}</p>
                               <p className="text-[11px] text-slate-400 mt-0.5">
-                                {formatTimestamp(app.updatedAt)}
+                                {app.applicationDate || formatTimestamp(app.updatedAt)}
                               </p>
                             </td>
                             <td className="py-3.5 px-4">
-                              <p className="font-medium text-slate-900">{app.studentName}</p>
+                              <p className="font-semibold text-slate-900">{app.studentName}</p>
                               <p className="text-xs text-slate-500">{app.college} · {app.course}</p>
                             </td>
                             <td className="py-3.5 px-4 text-right font-mono tabular-nums text-xs text-slate-700 whitespace-nowrap">
@@ -726,13 +873,43 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
                               <StatusBadge status={app.status} />
                             </td>
                             <td className="py-3.5 px-5 text-right whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={() => setSelectedApp(app)}
-                                className="px-3 py-1.5 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-md transition-colors"
-                              >
-                                View Details
-                              </button>
+                              <div className="inline-flex items-center gap-1.5">
+                                {canActOnRow(app) && app.status !== LoanStatus.APPROVED && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setQuickDecision({
+                                        application: app,
+                                        newStatus: LoanStatus.APPROVED,
+                                      })
+                                    }
+                                    className="px-2.5 py-1.5 text-xs font-semibold text-white bg-emerald-700 hover:bg-emerald-800 rounded-md transition-colors"
+                                  >
+                                    Approve
+                                  </button>
+                                )}
+                                {canActOnRow(app) && app.status !== LoanStatus.REJECTED && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setQuickDecision({
+                                        application: app,
+                                        newStatus: LoanStatus.REJECTED,
+                                      })
+                                    }
+                                    className="px-2.5 py-1.5 text-xs font-semibold text-white bg-rose-700 hover:bg-rose-800 rounded-md transition-colors"
+                                  >
+                                    Reject
+                                  </button>
+                                )}
+                                <button
+                                  type="button"
+                                  onClick={() => setSelectedApp(app)}
+                                  className="px-3 py-1.5 text-xs font-semibold text-navy-900 bg-white border border-slate-300 hover:bg-slate-50 rounded-md transition-colors"
+                                >
+                                  View Details
+                                </button>
+                              </div>
                             </td>
                           </tr>
                         ))}
@@ -748,13 +925,15 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
           {tab === 'officers' && (
             <div className="space-y-6">
               <div>
-                <h1 className="text-2xl font-bold text-navy-900">Authorized Bank Officers</h1>
+                <h1 className="font-display text-2xl font-bold text-navy-900 tracking-tight">
+                  Authorized Bank Officers
+                </h1>
                 <p className="mt-1 text-sm text-slate-600">
                   Manage who can access the Bank Officer Portal and update loan application statuses in Firestore.
                 </p>
               </div>
 
-              <div className="bg-white rounded-xl border border-slate-200 p-6">
+              <div className="fintech-card p-6">
                 <div className="flex items-start gap-3">
                   <ShieldCheck className="w-5 h-5 text-teal-700 shrink-0 mt-0.5" aria-hidden="true" />
                   <div>
@@ -767,10 +946,7 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
               </div>
 
               {isAdmin && (
-                <form
-                  onSubmit={handleAddOfficer}
-                  className="bg-white rounded-xl border border-slate-200 p-6"
-                >
+                <form onSubmit={handleAddOfficer} className="fintech-card p-6">
                   <h2 className="text-sm font-bold text-navy-900 mb-4">Authorize New Bank Officer</h2>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                     <div>
@@ -833,7 +1009,7 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
                 </form>
               )}
 
-              <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+              <div className="fintech-card overflow-hidden">
                 <div className="px-6 py-4 border-b border-slate-200">
                   <h2 className="text-sm font-bold text-navy-900">Additional Authorized Officers</h2>
                 </div>
@@ -890,7 +1066,9 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
             <div className="space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                 <div>
-                  <h1 className="text-2xl font-bold text-navy-900">Officer Financial Tools</h1>
+                  <h1 className="font-display text-2xl font-bold text-navy-900 tracking-tight">
+                    Officer Financial Tools
+                  </h1>
                   <p className="mt-1 text-sm text-slate-600">
                     Quick reference calculators to verify student affordability during underwriting.
                   </p>
@@ -924,13 +1102,15 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
           {tab === 'setup' && (
             <div className="space-y-6 max-w-4xl">
               <div>
-                <h1 className="text-2xl font-bold text-navy-900">Firebase Database & Security Rules</h1>
+                <h1 className="font-display text-2xl font-bold text-navy-900 tracking-tight">
+                  Firebase Database & Security Rules
+                </h1>
                 <p className="mt-1 text-sm text-slate-600">
-                  Live connection metadata and collection architecture deployed with EduFin.
+                  Connection metadata and collection architecture deployed with EduFin.
                 </p>
               </div>
 
-              <div className="bg-white rounded-xl border border-slate-200 p-6 space-y-3 text-sm">
+              <div className="fintech-card p-6 space-y-3 text-sm">
                 <div className="flex flex-col sm:flex-row sm:justify-between gap-1 py-2 border-b border-slate-100">
                   <span className="text-slate-500">Firebase Project ID</span>
                   <span className="font-mono text-navy-900 font-medium">{firebaseProjectId || 'Not configured'}</span>
@@ -951,8 +1131,8 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
                 </div>
               </div>
 
-              <div className="bg-white rounded-xl border border-slate-200 p-6">
-                <h2 className="text-sm font-bold text-navy-900 mb-3">Deployed Security Guarantees</h2>
+              <div className="fintech-card p-6">
+                <h2 className="text-sm font-bold text-navy-900 mb-3">Security Guarantees</h2>
                 <ul className="space-y-2 text-sm text-slate-600 leading-relaxed">
                   <li>· Default-deny catch-all across every unspecified Firestore path.</li>
                   <li>· Verified email (<span className="font-mono text-xs">email_verified == true</span>) required for all write operations.</li>
@@ -973,6 +1153,27 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
         isBootstrappedAdmin={isAdmin}
         onClose={() => setSelectedApp(null)}
         onNotify={(type, title, desc) => onNotify(type, title, desc)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(quickDecision)}
+        title={
+          quickDecision?.newStatus === LoanStatus.APPROVED
+            ? 'Approve loan application?'
+            : 'Reject loan application?'
+        }
+        description={
+          quickDecision
+            ? quickDecision.newStatus === LoanStatus.APPROVED
+              ? `Confirm approval of ${formatCurrency(quickDecision.application.loanAmount)} for ${quickDecision.application.studentName} (${quickDecision.application.applicationId}). This updates the student portal in real time.`
+              : `Confirm rejection of ${quickDecision.application.studentName} (${quickDecision.application.applicationId}). You can also add custom remarks via View Details.`
+            : ''
+        }
+        confirmLabel={quickDecision?.newStatus === LoanStatus.APPROVED ? 'Approve' : 'Reject'}
+        variant={quickDecision?.newStatus === LoanStatus.APPROVED ? 'success' : 'danger'}
+        loading={quickSaving}
+        onCancel={() => setQuickDecision(null)}
+        onConfirm={() => void handleConfirmQuickDecision()}
       />
 
       <ConfirmDialog

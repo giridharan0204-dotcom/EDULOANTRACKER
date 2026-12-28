@@ -28,6 +28,7 @@ import {
 import { getFriendlyErrorMessage } from '../firebase/config';
 import { EligibilityLabel, StatusBadge } from './StatusBadge';
 import { ConfirmDialog } from './ConfirmDialog';
+import { ApplicationProgressTracker } from './ApplicationProgressTracker';
 
 interface ApplicationDetailModalProps {
   application: LoanApplication | null;
@@ -184,6 +185,12 @@ export const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
                   <EligibilityLabel band={application.eligibilityBand} />
                 </div>
               </div>
+            </div>
+
+            {/* Visual Progress Tracker */}
+            <div className="rounded-xl bg-slate-50 border border-slate-200/90 p-5">
+              <p className="text-xs font-semibold text-slate-600 mb-4">Application Progress</p>
+              <ApplicationProgressTracker status={application.status} />
             </div>
 
             {/* Academic & Purpose details */}
