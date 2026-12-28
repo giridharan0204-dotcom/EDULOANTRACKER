@@ -33,17 +33,22 @@ export class ErrorBoundary extends React.Component<
     if (this.state.hasError) {
       const friendly = getFriendlyErrorMessage(this.state.error);
       return (
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-          <div className="w-full max-w-lg bg-white rounded-xl border border-slate-200 p-8">
-            <div className="flex items-center gap-3 text-rose-700 mb-4">
-              <AlertCircle className="w-6 h-6 shrink-0" />
-              <h1 className="text-xl font-bold text-navy-900">Something went wrong</h1>
+        <div className="min-h-screen bg-[var(--bg-secondary)] flex items-center justify-center p-4 sm:p-6">
+          <div className="w-full max-w-lg m3-card p-6 sm:p-8">
+            <div className="flex items-center gap-3 mb-4">
+              <AlertCircle
+                className="w-6 h-6 shrink-0"
+                style={{ color: 'var(--semantic-error-text)' }}
+              />
+              <h1 className="font-display text-xl font-bold text-[var(--text-primary)]">
+                Something went wrong
+              </h1>
             </div>
-            <p className="text-sm text-slate-600 leading-relaxed mb-6">{friendly}</p>
+            <p className="text-sm text-[var(--text-secondary)] leading-relaxed mb-6">{friendly}</p>
             <button
               type="button"
               onClick={this.handleReload}
-              className="inline-flex items-center gap-2 px-5 py-2.5 bg-navy-900 text-white text-sm font-semibold rounded-lg hover:bg-navy-800 transition-colors"
+              className="m3-btn-primary inline-flex items-center gap-2 px-5 py-2.5 min-h-[48px] sm:min-h-[40px] text-sm font-semibold"
             >
               <RefreshCw className="w-4 h-4" />
               <span>Reload Application</span>

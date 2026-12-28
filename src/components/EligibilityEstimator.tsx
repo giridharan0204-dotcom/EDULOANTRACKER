@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { AlertCircle, ArrowRight, CheckCircle2, Info, ShieldAlert } from 'lucide-react';
 import { EligibilityBand, type EligibilityResult } from '../types';
 import { estimateLoanEligibility, formatCurrency, SCHEMA_LIMITS } from '../lib/validation';
+import { Button, Card } from './ui';
 
 interface EligibilityEstimatorProps {
   onApplyPrefill?: (prefill: {
@@ -60,147 +61,184 @@ export const EligibilityEstimator: React.FC<EligibilityEstimatorProps> = ({
     setResult(estimateLoanEligibility(incomeNum, loanNum, durationNum));
   };
 
-  const bandColors =
+  const bandStyle =
     result.band === EligibilityBand.STRONG
       ? {
-          surface: 'bg-emerald-50 border-emerald-200',
-          title: 'text-emerald-900',
-          icon: 'text-emerald-700',
+          bg: 'var(--semantic-success-soft)',
+          border: 'var(--semantic-success-border)',
+          title: 'var(--semantic-success-text)',
           IconComp: CheckCircle2,
         }
       : result.band === EligibilityBand.MODERATE
         ? {
-            surface: 'bg-amber-50 border-amber-200',
-            title: 'text-amber-900',
-            icon: 'text-amber-700',
+            bg: 'var(--semantic-warning-soft)',
+            border: 'var(--semantic-warning-border)',
+            title: 'var(--semantic-warning-text)',
             IconComp: Info,
           }
         : {
-            surface: 'bg-slate-100 border-slate-300',
-            title: 'text-slate-900',
-            icon: 'text-slate-700',
+            bg: 'var(--surface-secondary)',
+            border: 'var(--border-default)',
+            title: 'var(--text-primary)',
             IconComp: ShieldAlert,
           };
 
-  const BandIcon = bandColors.IconComp;
+  const BandIcon = bandStyle.IconComp;
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      <form
-        onSubmit={handleCheck}
-        className="lg:col-span-5 bg-white rounded-xl border border-slate-200 p-6 flex flex-col justify-between"
-        noValidate
-      >
-        <div>
-          <h3 className="text-base font-bold text-navy-900">Eligibility Estimator</h3>
-          <p className="mt-1 text-xs text-slate-500">
-            Rule-based educational financing pre-check based on family income, requested amount, and course duration.
-          </p>
+      <Card padding="md" className="lg:col-span-5 flex flex-col justify-between">
+        <form onSubmit={handleCheck} className="flex flex-col justify-between h-full" noValidate>
+          <div>
+            <h3 className="font-display text-base font-bold text-[var(--text-primary)]">
+              Eligibility Estimator
+            </h3>
+            <p className="mt-1 text-xs text-[var(--text-secondary)]">
+              Rule-based educational financing pre-check based on family income, requested amount, and course duration.
+            </p>
 
-          <div className="mt-5 space-y-4">
-            <div>
-              <label htmlFor="elig-income" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Annual Family Income (₹)
-              </label>
-              <input
-                id="elig-income"
-                type="number"
-                min={0}
-                max={SCHEMA_LIMITS.familyIncomeMax}
-                step={25000}
-                value={familyIncome}
-                onChange={(e) => setFamilyIncome(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600"
-              />
+            <div className="mt-5 space-y-4">
+              <div>
+                <label
+                  htmlFor="elig-income"
+                  className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5"
+                >
+                  Annual Family Income (₹)
+                </label>
+                <input
+                  id="elig-income"
+                  type="number"
+                  min={0}
+                  max={SCHEMA_LIMITS.familyIncomeMax}
+                  step={25000}
+                  value={familyIncome}
+                  onChange={(e) => setFamilyIncome(e.target.value)}
+                  className="m3-input w-full px-3.5 py-2.5 min-h-[48px] sm:min-h-[42px] text-sm font-mono tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="elig-amount"
+                  className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5"
+                >
+                  Requested Loan Amount (₹)
+                </label>
+                <input
+                  id="elig-amount"
+                  type="number"
+                  min={SCHEMA_LIMITS.loanAmountMin}
+                  max={SCHEMA_LIMITS.loanAmountMax}
+                  step={25000}
+                  value={loanAmount}
+                  onChange={(e) => setLoanAmount(e.target.value)}
+                  className="m3-input w-full px-3.5 py-2.5 min-h-[48px] sm:min-h-[42px] text-sm font-mono tabular-nums"
+                />
+              </div>
+
+              <div>
+                <label
+                  htmlFor="elig-duration"
+                  className="block text-xs font-semibold text-[var(--text-secondary)] mb-1.5"
+                >
+                  Course Duration (Years)
+                </label>
+                <select
+                  id="elig-duration"
+                  value={courseDuration}
+                  onChange={(e) => setCourseDuration(e.target.value)}
+                  className="m3-input w-full px-3.5 py-2.5 min-h-[48px] sm:min-h-[42px] text-sm"
+                >
+                  {[1, 2, 3, 4, 5, 6].map((yr) => (
+                    <option key={yr} value={yr}>
+                      {yr} {yr === 1 ? 'year' : 'years'}
+                    </option>
+                  ))}
+                </select>
+              </div>
             </div>
 
-            <div>
-              <label htmlFor="elig-amount" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Requested Loan Amount (₹)
-              </label>
-              <input
-                id="elig-amount"
-                type="number"
-                min={SCHEMA_LIMITS.loanAmountMin}
-                max={SCHEMA_LIMITS.loanAmountMax}
-                step={25000}
-                value={loanAmount}
-                onChange={(e) => setLoanAmount(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm font-mono tabular-nums rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600"
-              />
-            </div>
-
-            <div>
-              <label htmlFor="elig-duration" className="block text-xs font-semibold text-slate-700 mb-1.5">
-                Course Duration (Years)
-              </label>
-              <select
-                id="elig-duration"
-                value={courseDuration}
-                onChange={(e) => setCourseDuration(e.target.value)}
-                className="w-full px-3.5 py-2.5 text-sm rounded-lg border border-slate-300 bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-600 focus:border-teal-600"
+            {error && (
+              <div
+                className="mt-4 flex items-start gap-2 p-3 rounded-xl border text-xs"
+                style={{
+                  backgroundColor: 'var(--semantic-error-soft)',
+                  borderColor: 'var(--semantic-error-border)',
+                  color: 'var(--semantic-error-text)',
+                }}
               >
-                {[1, 2, 3, 4, 5, 6].map((yr) => (
-                  <option key={yr} value={yr}>
-                    {yr} {yr === 1 ? 'year' : 'years'}
-                  </option>
-                ))}
-              </select>
-            </div>
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>{error}</span>
+              </div>
+            )}
           </div>
 
-          {error && (
-            <div className="mt-4 flex items-start gap-2 p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-800">
-              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-rose-700" aria-hidden="true" />
-              <span>{error}</span>
-            </div>
-          )}
-        </div>
+          <Button type="submit" variant="primary" className="mt-6 w-full">
+            Check Eligibility
+          </Button>
+        </form>
+      </Card>
 
-        <button
-          type="submit"
-          className="mt-6 w-full py-2.5 px-4 bg-navy-900 hover:bg-navy-800 text-white text-sm font-semibold rounded-lg transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
-        >
-          Check Eligibility
-        </button>
-      </form>
-
-      <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 p-6 flex flex-col justify-between">
+      <Card padding="md" className="lg:col-span-7 flex flex-col justify-between">
         <div>
-          <div className={`p-5 rounded-lg border ${bandColors.surface}`}>
+          <div
+            className="p-5 rounded-xl border"
+            style={{
+              backgroundColor: bandStyle.bg,
+              borderColor: bandStyle.border,
+            }}
+          >
             <div className="flex items-start gap-3">
-              <BandIcon className={`w-5 h-5 shrink-0 mt-0.5 ${bandColors.icon}`} aria-hidden="true" />
+              <BandIcon
+                className="w-5 h-5 shrink-0 mt-0.5"
+                style={{ color: bandStyle.title }}
+                aria-hidden="true"
+              />
               <div>
-                <p className="text-xs font-medium text-slate-600">Illustrative Eligibility Result</p>
-                <h4 className={`text-xl font-bold mt-0.5 ${bandColors.title}`}>
+                <p className="text-xs font-medium text-[var(--text-secondary)]">
+                  Illustrative Eligibility Result
+                </p>
+                <h4
+                  className="font-display text-xl font-bold mt-0.5"
+                  style={{ color: bandStyle.title }}
+                >
                   {result.band}
                 </h4>
-                <p className="mt-1.5 text-sm text-slate-700 leading-relaxed">{result.summary}</p>
+                <p className="mt-1.5 text-sm text-[var(--text-primary)] leading-relaxed">
+                  {result.summary}
+                </p>
               </div>
             </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4 py-4 border-y border-slate-200">
+          <div className="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-4 py-4 border-y border-[var(--border-default)]">
             <div>
-              <p className="text-xs text-slate-500">Indicative Financing Benchmark</p>
-              <p className="mt-1 font-mono tabular-nums text-xl font-semibold text-navy-900">
+              <p className="text-xs text-[var(--text-muted)]">Indicative Financing Benchmark</p>
+              <p className="mt-1 font-mono tabular-nums text-xl font-semibold text-[var(--text-primary)]">
                 {formatCurrency(result.estimatedMaxLoan)}
               </p>
             </div>
             <div>
-              <p className="text-xs text-slate-500">Loan-to-Annual-Income Ratio</p>
-              <p className="mt-1 font-mono tabular-nums text-xl font-semibold text-navy-900">
+              <p className="text-xs text-[var(--text-muted)]">Loan-to-Annual-Income Ratio</p>
+              <p className="mt-1 font-mono tabular-nums text-xl font-semibold text-[var(--text-primary)]">
                 {Number(familyIncome) > 0 ? `${result.loanToIncomeRatio.toFixed(2)}×` : 'N/A'}
               </p>
             </div>
           </div>
 
           <div className="mt-4">
-            <p className="text-xs font-semibold text-slate-700 mb-2">How this estimate is calculated</p>
+            <p className="text-xs font-semibold text-[var(--text-secondary)] mb-2">
+              How this estimate is calculated
+            </p>
             <ul className="space-y-2">
               {result.explanation.map((line, idx) => (
-                <li key={idx} className="text-sm text-slate-600 leading-relaxed flex items-start gap-2">
-                  <span className="text-teal-700 font-semibold mt-0.5">·</span>
+                <li
+                  key={idx}
+                  className="text-sm text-[var(--text-secondary)] leading-relaxed flex items-start gap-2"
+                >
+                  <span style={{ color: 'var(--accent)' }} className="font-semibold mt-0.5">
+                    ·
+                  </span>
                   <span>{line}</span>
                 </li>
               ))}
@@ -208,13 +246,14 @@ export const EligibilityEstimator: React.FC<EligibilityEstimatorProps> = ({
           </div>
         </div>
 
-        <div className="mt-6 pt-4 border-t border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <p className="text-xs text-slate-500 leading-relaxed max-w-md">
+        <div className="mt-6 pt-4 border-t border-[var(--border-default)] flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <p className="text-xs text-[var(--text-muted)] leading-relaxed max-w-md">
             This result is an illustrative estimate only and does not constitute an official bank approval or credit decision.
           </p>
           {onApplyPrefill && (
-            <button
-              type="button"
+            <Button
+              size="sm"
+              variant="primary"
               onClick={() =>
                 onApplyPrefill({
                   familyIncome,
@@ -222,14 +261,13 @@ export const EligibilityEstimator: React.FC<EligibilityEstimatorProps> = ({
                   courseDuration,
                 })
               }
-              className="inline-flex items-center justify-center gap-2 px-4 py-2 bg-teal-700 hover:bg-teal-800 text-white text-xs font-semibold rounded-lg transition-colors whitespace-nowrap shrink-0"
             >
               <span>Apply Now</span>
               <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
-            </button>
+            </Button>
           )}
         </div>
-      </div>
+      </Card>
     </div>
   );
 };

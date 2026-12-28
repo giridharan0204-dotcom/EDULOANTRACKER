@@ -21,41 +21,62 @@ export const ToastContainer: React.FC<ToastContainerProps> = ({ toasts, onDismis
         const isSuccess = toast.type === 'success';
         const isError = toast.type === 'error';
 
-        const containerStyle = isSuccess
-          ? 'bg-white border-emerald-200 text-slate-900'
+        const accentColor = isSuccess
+          ? '#22C55E'
           : isError
-            ? 'bg-white border-rose-200 text-slate-900'
-            : 'bg-white border-slate-200 text-slate-900';
+            ? '#EF4444'
+            : '#3B82F6';
 
-        const iconStyle = isSuccess
-          ? 'text-emerald-600'
+        const borderColor = isSuccess
+          ? 'var(--semantic-success-border)'
           : isError
-            ? 'text-rose-600'
-            : 'text-teal-700';
+            ? 'var(--semantic-error-border)'
+            : 'var(--border-default)';
 
         return (
           <div
             key={toast.id}
-            className={`pointer-events-auto flex items-start gap-3 p-4 rounded-xl border shadow-lg transition-all duration-200 ${containerStyle}`}
+            className="pointer-events-auto flex items-start gap-3 p-4 rounded-2xl border transition-all duration-200"
+            style={{
+              backgroundColor: 'var(--surface-elevated)',
+              borderColor,
+              boxShadow: 'var(--shadow-elevated)',
+            }}
             role="status"
           >
             {isSuccess ? (
-              <CheckCircle2 className={`w-5 h-5 shrink-0 mt-0.5 ${iconStyle}`} aria-hidden="true" />
+              <CheckCircle2
+                className="w-5 h-5 shrink-0 mt-0.5"
+                style={{ color: accentColor }}
+                aria-hidden="true"
+              />
             ) : isError ? (
-              <AlertCircle className={`w-5 h-5 shrink-0 mt-0.5 ${iconStyle}`} aria-hidden="true" />
+              <AlertCircle
+                className="w-5 h-5 shrink-0 mt-0.5"
+                style={{ color: accentColor }}
+                aria-hidden="true"
+              />
             ) : (
-              <Info className={`w-5 h-5 shrink-0 mt-0.5 ${iconStyle}`} aria-hidden="true" />
+              <Info
+                className="w-5 h-5 shrink-0 mt-0.5"
+                style={{ color: accentColor }}
+                aria-hidden="true"
+              />
             )}
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-semibold text-slate-900 leading-snug">{toast.title}</p>
+              <p className="text-sm font-semibold text-[var(--text-primary)] leading-snug">
+                {toast.title}
+              </p>
               {toast.description && (
-                <p className="mt-1 text-xs text-slate-600 leading-relaxed">{toast.description}</p>
+                <p className="mt-1 text-xs text-[var(--text-secondary)] leading-relaxed">
+                  {toast.description}
+                </p>
               )}
             </div>
             <button
               type="button"
               onClick={() => onDismiss(toast.id)}
-              className="p-1 rounded-md text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors shrink-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-teal-600"
+              className="p-1.5 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] transition-colors shrink-0 focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
               aria-label="Dismiss notification"
             >
               <X className="w-4 h-4" />

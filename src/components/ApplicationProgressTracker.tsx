@@ -29,8 +29,7 @@ export const ApplicationProgressTracker: React.FC<ApplicationProgressTrackerProp
       id: 2,
       label: 'Under Review',
       sublabel: 'Officer verification',
-      state:
-        currentStep > 2 ? 'complete' : currentStep === 2 ? 'active' : 'upcoming',
+      state: currentStep > 2 ? 'complete' : currentStep === 2 ? 'active' : 'upcoming',
     },
     {
       id: 3,
@@ -56,41 +55,63 @@ export const ApplicationProgressTracker: React.FC<ApplicationProgressTrackerProp
           const isRejectedStep = step.state === 'rejected';
           const isActive = step.state === 'active';
 
-          const circleClass = isApprovedStep
-            ? 'bg-emerald-600 text-white border-emerald-600'
+          const circleStyle: React.CSSProperties = isApprovedStep
+            ? {
+                backgroundColor: '#22C55E',
+                borderColor: '#22C55E',
+                color: '#FFFFFF',
+              }
             : isRejectedStep
-              ? 'bg-rose-600 text-white border-rose-600'
+              ? {
+                  backgroundColor: '#EF4444',
+                  borderColor: '#EF4444',
+                  color: '#FFFFFF',
+                }
               : isComplete
-                ? 'bg-teal-700 text-white border-teal-700'
+                ? {
+                    backgroundColor: 'var(--accent)',
+                    borderColor: 'var(--accent)',
+                    color: 'var(--accent-contrast)',
+                  }
                 : isActive
-                  ? 'bg-navy-900 text-white border-navy-900 ring-4 ring-teal-500/15'
-                  : 'bg-white text-slate-400 border-slate-300';
+                  ? {
+                      backgroundColor: 'var(--accent)',
+                      borderColor: 'var(--accent)',
+                      color: 'var(--accent-contrast)',
+                      boxShadow: '0 0 0 4px var(--accent-soft)',
+                    }
+                  : {
+                      backgroundColor: 'var(--bg-primary)',
+                      borderColor: 'var(--border-default)',
+                      color: 'var(--text-muted)',
+                    };
 
-          const labelClass = isApprovedStep
-            ? 'text-emerald-800 font-semibold'
+          const labelColor = isApprovedStep
+            ? 'var(--semantic-success-text)'
             : isRejectedStep
-              ? 'text-rose-800 font-semibold'
+              ? 'var(--semantic-error-text)'
               : isComplete || isActive
-                ? 'text-navy-900 font-semibold'
-                : 'text-slate-400 font-medium';
+                ? 'var(--text-primary)'
+                : 'var(--text-muted)';
 
           const lineFilled = index === 0 ? line1Filled : line2Filled;
-          const lineColor =
+          const lineBg =
             index === 1 && isRejected
-              ? 'bg-rose-300'
+              ? '#EF4444'
               : index === 1 && isApproved
-                ? 'bg-emerald-500'
+                ? '#22C55E'
                 : lineFilled
-                  ? 'bg-teal-600'
-                  : 'bg-slate-200';
+                  ? 'var(--accent)'
+                  : 'transparent';
 
           return (
             <React.Fragment key={step.id}>
-              <div className="flex flex-col items-center text-center min-w-[72px] sm:min-w-[96px]">
+              <div className="flex flex-col items-center text-center min-w-[72px] sm:min-w-[100px]">
                 <div
                   className={`${
                     compact ? 'w-7 h-7' : 'w-8 h-8'
-                  } rounded-full border flex items-center justify-center transition-colors shrink-0 ${circleClass}`}
+                  } rounded-full border flex items-center justify-center transition-colors shrink-0`}
+                  style={circleStyle}
                 >
                   {isApprovedStep || isComplete ? (
                     <Check className={compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} aria-hidden="true" />
@@ -102,11 +123,14 @@ export const ApplicationProgressTracker: React.FC<ApplicationProgressTrackerProp
                     <Clock className={compact ? 'w-3.5 h-3.5' : 'w-4 h-4'} aria-hidden="true" />
                   )}
                 </div>
-                <p className={`mt-2 ${compact ? 'text-[11px]' : 'text-xs'} leading-tight whitespace-nowrap ${labelClass}`}>
+                <p
+                  className={`mt-2 ${compact ? 'text-[11px]' : 'text-xs'} font-semibold leading-tight whitespace-nowrap`}
+                  style={{ color: labelColor }}
+                >
                   {step.label}
                 </p>
                 {!compact && (
-                  <p className="mt-0.5 text-[11px] text-slate-500 hidden sm:block whitespace-nowrap">
+                  <p className="mt-0.5 text-[11px] text-[var(--text-muted)] hidden sm:block whitespace-nowrap">
                     {step.sublabel}
                   </p>
                 )}
@@ -114,10 +138,13 @@ export const ApplicationProgressTracker: React.FC<ApplicationProgressTrackerProp
 
               {index < steps.length - 1 && (
                 <div className={`flex-1 ${compact ? 'mt-3.5' : 'mt-4'} px-1 sm:px-2`}>
-                  <div className="h-[2px] w-full rounded-full bg-slate-200 overflow-hidden">
+                  <div className="h-[2px] w-full rounded-full bg-[var(--border-default)] overflow-hidden">
                     <div
-                      className={`h-full transition-all duration-300 ${lineColor}`}
-                      style={{ width: lineFilled ? '100%' : '0%' }}
+                      className="h-full transition-all duration-300"
+                      style={{
+                        width: lineFilled ? '100%' : '0%',
+                        backgroundColor: lineBg,
+                      }}
                     />
                   </div>
                 </div>

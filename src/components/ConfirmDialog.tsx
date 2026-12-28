@@ -1,5 +1,6 @@
 import React from 'react';
-import { AlertTriangle, CheckCircle2, Loader2, X } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, X } from 'lucide-react';
+import { Button } from './ui';
 
 interface ConfirmDialogProps {
   open: boolean;
@@ -26,31 +27,39 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
 }) => {
   if (!open) return null;
 
-  const confirmStyle =
+  const iconStyle: React.CSSProperties =
     variant === 'danger'
-      ? 'bg-rose-700 hover:bg-rose-800 text-white focus-visible:ring-rose-600'
+      ? {
+          backgroundColor: 'var(--semantic-error-soft)',
+          color: 'var(--semantic-error-text)',
+          borderColor: 'var(--semantic-error-border)',
+        }
       : variant === 'success'
-        ? 'bg-emerald-700 hover:bg-emerald-800 text-white focus-visible:ring-emerald-600'
-        : 'bg-navy-900 hover:bg-navy-800 text-white focus-visible:ring-teal-600';
-
-  const iconStyle =
-    variant === 'danger'
-      ? 'bg-rose-50 text-rose-700 border-rose-200'
-      : variant === 'success'
-        ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-        : 'bg-teal-50 text-teal-700 border-teal-200';
+        ? {
+            backgroundColor: 'var(--semantic-success-soft)',
+            color: 'var(--semantic-success-text)',
+            borderColor: 'var(--semantic-success-border)',
+          }
+        : {
+            backgroundColor: 'var(--accent-soft)',
+            color: 'var(--accent-soft-text)',
+            borderColor: 'var(--accent-border)',
+          };
 
   return (
     <div
-      className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-navy-950/50 backdrop-blur-[2px]"
+      className="fixed inset-0 z-[90] flex items-center justify-center p-4 bg-black/55"
       role="dialog"
       aria-modal="true"
       aria-labelledby="confirm-dialog-title"
     >
-      <div className="w-full max-w-md bg-white rounded-xl border border-slate-200 shadow-2xl overflow-hidden">
-        <div className="flex items-start justify-between gap-4 p-6 pb-4">
+      <div className="w-full max-w-md m3-modal-panel overflow-hidden">
+        <div className="flex items-start justify-between gap-4 p-6 pb-5">
           <div className="flex items-start gap-3.5">
-            <div className={`w-10 h-10 rounded-lg border flex items-center justify-center shrink-0 ${iconStyle}`}>
+            <div
+              className="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0"
+              style={iconStyle}
+            >
               {variant === 'success' ? (
                 <CheckCircle2 className="w-5 h-5" aria-hidden="true" />
               ) : (
@@ -58,41 +67,40 @@ export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
               )}
             </div>
             <div>
-              <h3 id="confirm-dialog-title" className="text-base font-bold text-navy-900 leading-snug">
+              <h3
+                id="confirm-dialog-title"
+                className="font-display text-base font-bold text-[var(--text-primary)] leading-snug"
+              >
                 {title}
               </h3>
-              <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">{description}</p>
+              <p className="mt-1.5 text-sm text-[var(--text-secondary)] leading-relaxed">
+                {description}
+              </p>
             </div>
           </div>
           <button
             type="button"
             disabled={loading}
             onClick={onCancel}
-            className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors disabled:opacity-50"
+            className="p-2 rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-secondary)] transition-colors disabled:opacity-50"
             aria-label="Close dialog"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
-        <div className="flex items-center justify-end gap-3 px-6 py-4 bg-slate-50 border-t border-slate-200">
-          <button
-            type="button"
-            disabled={loading}
-            onClick={onCancel}
-            className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 rounded-lg hover:bg-slate-50 transition-colors disabled:opacity-50 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-slate-400"
-          >
+        <div className="flex items-center justify-end gap-3 px-6 py-4 bg-[var(--surface-secondary)] border-t border-[var(--border-default)]">
+          <Button variant="secondary" size="sm" disabled={loading} onClick={onCancel}>
             {cancelLabel}
-          </button>
-          <button
-            type="button"
-            disabled={loading}
+          </Button>
+          <Button
+            variant={variant === 'danger' ? 'danger' : variant === 'success' ? 'success' : 'primary'}
+            size="sm"
+            loading={loading}
             onClick={onConfirm}
-            className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-lg transition-colors disabled:opacity-60 whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 ${confirmStyle}`}
           >
-            {loading && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
-            <span>{confirmLabel}</span>
-          </button>
+            {confirmLabel}
+          </Button>
         </div>
       </div>
     </div>

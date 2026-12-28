@@ -24,6 +24,7 @@ import { ToastContainer } from './components/Toast';
 import { ConfirmDialog } from './components/ConfirmDialog';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { EduFinLogo } from './components/EduFinLogo';
+import { Button } from './components/ui';
 
 export default function App() {
   const [authReady, setAuthReady] = useState(false);
@@ -173,14 +174,19 @@ export default function App() {
 
   if (!isFirebaseConfigured) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="w-full max-w-lg bg-white rounded-xl border border-slate-200 p-8">
-          <EduFinLogo variant="dark" />
+      <div className="min-h-screen bg-[var(--bg-secondary)] flex items-center justify-center p-4 sm:p-6">
+        <div className="w-full max-w-lg m3-card p-6 sm:p-8">
+          <EduFinLogo variant="auto" />
           <div className="mt-6 flex items-start gap-3">
-            <AlertTriangle className="w-5 h-5 text-amber-600 shrink-0 mt-0.5" />
+            <AlertTriangle
+              className="w-5 h-5 shrink-0 mt-0.5"
+              style={{ color: 'var(--semantic-warning-text)' }}
+            />
             <div>
-              <h1 className="text-lg font-bold text-navy-900">Firebase Setup Required</h1>
-              <p className="mt-2 text-sm text-slate-600 leading-relaxed">
+              <h1 className="font-display text-lg font-bold text-[var(--text-primary)]">
+                Firebase Setup Required
+              </h1>
+              <p className="mt-2 text-sm text-[var(--text-secondary)] leading-relaxed">
                 EduFin requires a live Firebase Firestore database and Firebase Authentication configuration in <span className="font-mono text-xs">firebase-applet-config.json</span>. Data will not be saved until Firebase is configured.
               </p>
             </div>
@@ -192,10 +198,14 @@ export default function App() {
 
   if (!authReady || (user && profileLoading && !profile)) {
     return (
-      <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center gap-3 p-6">
-        <EduFinLogo variant="dark" />
-        <div className="flex items-center gap-2 text-sm text-slate-500 mt-2">
-          <Loader2 className="w-4 h-4 animate-spin text-teal-700" aria-hidden="true" />
+      <div className="min-h-screen bg-[var(--bg-secondary)] flex flex-col items-center justify-center gap-3 p-6">
+        <EduFinLogo variant="auto" />
+        <div className="flex items-center gap-2 text-sm text-[var(--text-secondary)] mt-2">
+          <Loader2
+            className="w-4 h-4 animate-spin"
+            style={{ color: 'var(--accent)' }}
+            aria-hidden="true"
+          />
           <span>Connecting to EduFin...</span>
         </div>
       </div>
@@ -236,6 +246,7 @@ export default function App() {
           onOpenStudentPortal={() => handleOpenPortal('student')}
           onOpenOfficerPortal={() => handleOpenPortal('officer')}
           onGetStarted={() => handleOpenPortal(isOfficer ? 'officer' : 'student')}
+          onNotify={notify}
         />
       )}
 
@@ -249,27 +260,38 @@ export default function App() {
       {/* RBAC Access Notice */}
       {officerDeniedOpen && (
         <div
-          className="fixed inset-0 z-[85] flex items-center justify-center p-4 bg-navy-950/60 backdrop-blur-[2px]"
+          className="fixed inset-0 z-[85] flex items-center justify-center p-4 bg-black/60"
           role="dialog"
           aria-modal="true"
           aria-labelledby="rbac-title"
         >
-          <div className="w-full max-w-md bg-white rounded-xl border border-slate-200 shadow-2xl p-6">
+          <div className="w-full max-w-md m3-modal-panel p-6">
             <div className="flex items-start gap-3">
-              <div className="w-10 h-10 rounded-lg bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700 shrink-0">
+              <div
+                className="w-10 h-10 rounded-xl border flex items-center justify-center shrink-0"
+                style={{
+                  backgroundColor: 'var(--semantic-warning-soft)',
+                  borderColor: 'var(--semantic-warning-border)',
+                  color: 'var(--semantic-warning-text)',
+                }}
+              >
                 <ShieldAlert className="w-5 h-5" aria-hidden="true" />
               </div>
               <div>
-                <h3 id="rbac-title" className="text-base font-bold text-navy-900">
+                <h3
+                  id="rbac-title"
+                  className="font-display text-base font-bold text-[var(--text-primary)]"
+                >
                   Bank Officer Authorization Required
                 </h3>
-                <p className="mt-1.5 text-sm text-slate-600 leading-relaxed">
-                  Your account ({user?.email || 'signed-in user'}) currently has <strong>Student</strong> permissions. Only authorized bank officer accounts can review and update loan applications.
+                <p className="mt-1.5 text-sm text-[var(--text-secondary)] leading-relaxed">
+                  Your account ({user?.email || 'signed-in user'}) currently has{' '}
+                  <strong className="text-[var(--text-primary)]">Student</strong> permissions. Only authorized bank officer accounts can review and update loan applications.
                 </p>
                 {user && (
-                  <p className="mt-3 text-xs text-slate-500">
+                  <p className="mt-3 text-xs text-[var(--text-muted)]">
                     To request access, share your UID with the lead administrator:
-                    <span className="block mt-1 font-mono text-navy-900 bg-slate-100 px-2.5 py-1.5 rounded border border-slate-200 break-all">
+                    <span className="block mt-1.5 font-mono text-[var(--text-primary)] bg-[var(--surface-secondary)] px-2.5 py-2 rounded-lg border border-[var(--border-default)] break-all">
                       {user.uid}
                     </span>
                   </p>
@@ -277,13 +299,9 @@ export default function App() {
               </div>
             </div>
             <div className="mt-6 flex justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setOfficerDeniedOpen(false)}
-                className="px-4 py-2 text-xs font-semibold text-white bg-navy-900 hover:bg-navy-800 rounded-lg transition-colors"
-              >
+              <Button variant="primary" size="sm" onClick={() => setOfficerDeniedOpen(false)}>
                 Continue to Student Portal
-              </button>
+              </Button>
             </div>
           </div>
         </div>
