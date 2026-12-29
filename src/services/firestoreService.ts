@@ -145,13 +145,14 @@ export async function ensureUserProfile(user: User, preferredName?: string): Pro
 export async function submitLoanApplication(
   user: User,
   profile: UserProfile,
-  input: LoanApplicationInput
+  input: LoanApplicationInput,
+  preGeneratedApplicationId?: string
 ): Promise<string> {
   if (!user.emailVerified) {
     throw new Error('Please verify your email address before submitting a loan application.');
   }
 
-  const applicationId = generateApplicationId();
+  const applicationId = preGeneratedApplicationId || generateApplicationId();
   const historyId = generateHistoryId(applicationId);
   const eligibility = estimateLoanEligibility(
     input.familyIncome,
@@ -165,7 +166,7 @@ export async function submitLoanApplication(
 
   const applicationDate = new Date().toISOString().slice(0, 10);
 
-  batch.set(appRef, {
+  const payload: Record<string, unknown> = {
     applicationId,
     studentId: user.uid,
     studentName: sanitizeText(input.studentName, SCHEMA_LIMITS.studentNameMax),
@@ -183,7 +184,20 @@ export async function submitLoanApplication(
     eligibilityBand: eligibility.band,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
-  });
+  };
+
+  if (input.bonafideCertificate) {
+    payload.bonafideCertificate = {
+      fileName: sanitizeText(input.bonafideCertificate.fileName, SCHEMA_LIMITS.certFileNameMax),
+      fileType: input.bonafideCertificate.fileType,
+      fileSize: input.bonafideCertificate.fileSize,
+      storagePath: sanitizeText(input.bonafideCertificate.storagePath, SCHEMA_LIMITS.certStoragePathMax),
+      downloadUrl: sanitizeText(input.bonafideCertificate.downloadUrl, SCHEMA_LIMITS.certDownloadUrlMax),
+      uploadedAt: input.bonafideCertificate.uploadedAt,
+    };
+  }
+
+  batch.set(appRef, payload);
 
   batch.set(historyRef, {
     historyId,
@@ -193,7 +207,9 @@ export async function submitLoanApplication(
     newStatus: LoanStatus.PENDING,
     changedBy: user.uid,
     changedByName: sanitizeText(profile.name || input.studentName, SCHEMA_LIMITS.nameMax),
-    note: 'Application submitted by student with initial status Pending.',
+    note: input.bonafideCertificate
+      ? `Application submitted with Bonafide Certificate (${input.bonafideCertificate.fileName}). Initial status: Pending.`
+      : 'Application submitted by student with initial status Pending.',
     timestamp: serverTimestamp(),
   });
 

@@ -7,6 +7,7 @@ import {
   type Auth,
 } from 'firebase/auth';
 import { getFirestore, type Firestore } from 'firebase/firestore';
+import { getStorage, type FirebaseStorage } from 'firebase/storage';
 
 export const firebaseConfig = {
   apiKey: 'AIzaSyC8ZmHdnHa8R-YZWoPBU8kMBAzcmeyn358',
@@ -53,10 +54,11 @@ export const isFirebaseConfigured = Boolean(
 export const firebaseProjectId = firebaseConfig.projectId;
 export const firestoreDatabaseId = '(default)';
 
-// Initialize Firebase App, Auth, and Firestore (Analytics intentionally omitted)
+// Initialize Firebase App, Auth, Firestore, and Storage (Analytics intentionally omitted)
 export const app: FirebaseApp = initializeApp(firebaseConfig);
 export const auth: Auth = getAuth(app);
 export const db: Firestore = getFirestore(app);
+export const storage: FirebaseStorage = getStorage(app);
 
 // Persist authentication state across browser reloads and tabs
 setPersistence(auth, browserLocalPersistence).catch((err) => {
@@ -137,6 +139,21 @@ export function getFriendlyErrorMessage(error: unknown): string {
   }
   if (extracted.includes('auth/weak-password')) {
     return 'Choose a stronger password with at least 6 characters.';
+  }
+  if (extracted.includes('storage/unauthorized')) {
+    return 'Storage permission denied. Ensure Firebase Storage is enabled and storage.rules are published in Firebase Console.';
+  }
+  if (extracted.includes('storage/canceled')) {
+    return 'Document upload was canceled. Please try uploading your Bonafide Certificate again.';
+  }
+  if (extracted.includes('storage/quota-exceeded')) {
+    return 'Firebase Storage quota exceeded. Please check your Firebase project storage usage.';
+  }
+  if (extracted.includes('storage/object-not-found')) {
+    return 'The requested certificate file could not be found in Firebase Storage.';
+  }
+  if (extracted.includes('storage/retry-limit-exceeded')) {
+    return 'Upload timed out due to a weak connection. Check your network and try again.';
   }
   if (extracted.includes('offline') || extracted.includes('unavailable')) {
     return 'Unable to reach Cloud Firestore right now. Check your connection and Firebase project setup.';

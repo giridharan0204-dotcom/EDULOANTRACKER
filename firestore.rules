@@ -71,6 +71,22 @@ service cloud.firestore {
         data.createdAt is timestamp;
     }
 
+    function isValidBonafideCertificate(cert) {
+      return cert is map &&
+        cert.keys().hasAll([
+          'fileName', 'fileType', 'fileSize', 'storagePath', 'downloadUrl', 'uploadedAt'
+        ]) &&
+        cert.keys().hasOnly([
+          'fileName', 'fileType', 'fileSize', 'storagePath', 'downloadUrl', 'uploadedAt'
+        ]) &&
+        cert.fileName is string && cert.fileName.size() >= 1 && cert.fileName.size() <= 200 &&
+        cert.fileType in ['application/pdf', 'image/jpeg', 'image/png'] &&
+        cert.fileSize is number && cert.fileSize > 0 && cert.fileSize <= 5242880 &&
+        cert.storagePath is string && cert.storagePath.size() >= 1 && cert.storagePath.size() <= 350 && cert.storagePath.matches('^bonafideCertificates/.*') &&
+        cert.downloadUrl is string && cert.downloadUrl.size() >= 1 && cert.downloadUrl.size() <= 2048 && cert.downloadUrl.matches('^https://.*') &&
+        cert.uploadedAt is string && cert.uploadedAt.size() >= 10 && cert.uploadedAt.size() <= 40;
+    }
+
     function isValidLoanApplication(data) {
       return data.keys().hasAll([
           'applicationId', 'studentId', 'studentName', 'email', 'college',
@@ -82,7 +98,7 @@ service cloud.firestore {
           'applicationId', 'studentId', 'studentName', 'email', 'college',
           'course', 'courseDuration', 'familyIncome', 'loanAmount', 'tenure',
           'purpose', 'applicationDate', 'status', 'remarks', 'eligibilityBand',
-          'createdAt', 'updatedAt'
+          'bonafideCertificate', 'createdAt', 'updatedAt'
         ]) &&
         data.applicationId is string && data.applicationId.size() >= 6 && data.applicationId.size() <= 40 && data.applicationId.matches('^[a-zA-Z0-9_-]+$') &&
         data.studentId is string && data.studentId.size() >= 1 && data.studentId.size() <= 128 && data.studentId.matches('^[a-zA-Z0-9_-]+$') &&
@@ -99,6 +115,7 @@ service cloud.firestore {
         data.status in ['Pending', 'Under Review', 'Approved', 'Rejected'] &&
         data.remarks is string && data.remarks.size() <= 1000 &&
         data.eligibilityBand in ['Strong', 'Moderate', 'Review Required'] &&
+        (!('bonafideCertificate' in data) || isValidBonafideCertificate(data.bonafideCertificate)) &&
         data.createdAt is timestamp &&
         data.updatedAt is timestamp;
     }
@@ -186,7 +203,12 @@ service cloud.firestore {
         incoming().remarks == '' &&
         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
         (
-          incoming().studentId == request.auth.uid ||
+          (
+            incoming().studentId == request.auth.uid &&
+            'bonafideCertificate' in incoming() &&
+            isValidBonafideCertificate(incoming().bonafideCertificate) &&
+            incoming().bonafideCertificate.storagePath.matches('^bonafideCertificates/' + request.auth.uid + '/' + applicationId + '/.*')
+          ) ||
           isBootstrappedAdmin()
         );
       allow update: if isVerifiedUser() &&

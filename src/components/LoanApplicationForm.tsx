@@ -1,17 +1,25 @@
 import React, { useMemo, useState } from 'react';
 import type { User } from 'firebase/auth';
-import { AlertCircle, ArrowLeft, CheckCircle2, ShieldCheck } from 'lucide-react';
+import { AlertCircle, ArrowLeft, CheckCircle2, FileText, ShieldCheck } from 'lucide-react';
 import type { UserProfile } from '../types';
 import {
   estimateLoanEligibility,
   formatCurrency,
+  formatFileSize,
+  generateApplicationId,
   SCHEMA_LIMITS,
+  validateBonafideFile,
   validateLoanApplication,
   type ValidationErrors,
 } from '../lib/validation';
 import { submitLoanApplication } from '../services/firestoreService';
+import {
+  deleteBonafideCertificate,
+  uploadBonafideCertificate,
+} from '../services/storageService';
 import { getFriendlyErrorMessage } from '../firebase/config';
 import { Button, Card, InputField } from './ui';
+import { BonafideUploadField } from './BonafideUploadField';
 
 interface LoanApplicationFormProps {
   user: User;
@@ -43,6 +51,11 @@ export const LoanApplicationForm: React.FC<LoanApplicationFormProps> = ({
   const [loanAmount, setLoanAmount] = useState(initialPrefill?.loanAmount || '');
   const [tenure, setTenure] = useState('10');
   const [purpose, setPurpose] = useState('');
+
+  const [bonafideFile, setBonafideFile] = useState<File | null>(null);
+  const [bonafideError, setBonafideError] = useState<string | undefined>(undefined);
+  const [uploadProgress, setUploadProgress] = useState<number | null>(null);
+  const [uploadedCertName, setUploadedCertName] = useState<string | null>(null);
 
   const [errors, setErrors] = useState<ValidationErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -78,29 +91,74 @@ export const LoanApplicationForm: React.FC<LoanApplicationFormProps> = ({
       purpose,
     });
 
+    const certCheck = validateBonafideFile(bonafideFile);
+    let hasError = false;
+
     if (!validation.isValid || !validation.normalized) {
       setErrors(validation.errors);
-      setSubmitError('Please fix the highlighted fields before submitting.');
+      hasError = true;
+    } else {
+      setErrors({});
+    }
+
+    if (!certCheck.valid || !bonafideFile) {
+      setBonafideError(certCheck.error);
+      hasError = true;
+    } else {
+      setBonafideError(undefined);
+    }
+
+    if (hasError || !validation.normalized || !bonafideFile) {
+      setSubmitError(
+        !certCheck.valid && validation.isValid
+          ? certCheck.error || 'Please upload your Bonafide Certificate before submitting.'
+          : 'Please fix the highlighted fields and upload your Bonafide Certificate before submitting.'
+      );
       return;
     }
 
-    setErrors({});
     setSubmitting(true);
+    setUploadProgress(0);
+
+    const applicationId = generateApplicationId();
+    let uploadedCertStoragePath: string | null = null;
 
     try {
-      const appId = await submitLoanApplication(user, profile, validation.normalized);
-      setConfirmedAppId(appId);
+      const uploadedCert = await uploadBonafideCertificate({
+        file: bonafideFile,
+        user,
+        applicationId,
+        onProgress: (pct) => setUploadProgress(pct),
+      });
+      uploadedCertStoragePath = uploadedCert.storagePath;
+
+      await submitLoanApplication(
+        user,
+        profile,
+        {
+          ...validation.normalized,
+          bonafideCertificate: uploadedCert,
+        },
+        applicationId
+      );
+
+      setUploadedCertName(uploadedCert.fileName);
+      setConfirmedAppId(applicationId);
       onNotify(
         'success',
         'Application submitted',
-        `Saved to Firestore with ID ${appId}.`
+        `Saved to Firestore with ID ${applicationId} and Bonafide Certificate attached.`
       );
     } catch (err) {
+      if (uploadedCertStoragePath) {
+        await deleteBonafideCertificate(uploadedCertStoragePath);
+      }
       const msg = getFriendlyErrorMessage(err);
       setSubmitError(msg);
       onNotify('error', 'Submission failed', msg);
     } finally {
       setSubmitting(false);
+      setUploadProgress(null);
     }
   };
 
@@ -124,13 +182,34 @@ export const LoanApplicationForm: React.FC<LoanApplicationFormProps> = ({
           Your education loan application has been saved directly to the EduFin database and is now queued for review by an authorized bank officer.
         </p>
 
-        <div className="mt-6 p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-default)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-          <span className="text-xs font-medium text-[var(--text-secondary)]">
-            Assigned Application ID
-          </span>
-          <span className="font-mono tabular-nums text-lg font-semibold text-[var(--text-primary)]">
-            {confirmedAppId}
-          </span>
+        <div className="mt-6 space-y-3">
+          <div className="p-4 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-default)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <span className="text-xs font-medium text-[var(--text-secondary)]">
+              Assigned Application ID
+            </span>
+            <span className="font-mono tabular-nums text-lg font-semibold text-[var(--text-primary)]">
+              {confirmedAppId}
+            </span>
+          </div>
+
+          {uploadedCertName && (
+            <div className="p-3.5 rounded-xl bg-[var(--surface-secondary)] border border-[var(--border-default)] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <FileText
+                  className="w-4 h-4 shrink-0"
+                  style={{ color: 'var(--accent)' }}
+                  aria-hidden="true"
+                />
+                <span className="text-xs text-[var(--text-secondary)] shrink-0">
+                  Bonafide Certificate
+                </span>
+              </div>
+              <span className="text-xs font-mono font-medium text-[var(--text-primary)] truncate">
+                {uploadedCertName}
+                {bonafideFile ? ` (${formatFileSize(bonafideFile.size)})` : ''}
+              </span>
+            </div>
+          )}
         </div>
 
         <div className="mt-6 flex flex-wrap gap-3">
@@ -327,6 +406,25 @@ export const LoanApplicationForm: React.FC<LoanApplicationFormProps> = ({
                 </div>
               </div>
             </div>
+            <div className="pt-5 border-t border-[var(--border-default)]">
+              <h3 className="font-display text-sm font-bold text-[var(--text-primary)] mb-1">
+                04. Supporting Documents
+              </h3>
+              <p className="text-xs text-[var(--text-secondary)] mb-4">
+                Attach a clear scanned copy or photo of your official college Bonafide Certificate.
+              </p>
+              <BonafideUploadField
+                file={bonafideFile}
+                error={bonafideError}
+                disabled={submitting}
+                uploadProgress={uploadProgress}
+                onFileChange={(file) => {
+                  setBonafideFile(file);
+                  if (file && submitError) setSubmitError(null);
+                }}
+                onValidationError={setBonafideError}
+              />
+            </div>
           </div>
 
           <div className="mt-8 pt-5 border-t border-[var(--border-default)] flex flex-wrap items-center justify-end gap-3">
@@ -334,7 +432,11 @@ export const LoanApplicationForm: React.FC<LoanApplicationFormProps> = ({
               Cancel
             </Button>
             <Button type="submit" variant="primary" loading={submitting}>
-              {submitting ? 'Saving to Firestore...' : 'Submit Application'}
+              {submitting
+                ? uploadProgress !== null && uploadProgress < 100
+                  ? `Uploading Certificate (${uploadProgress}%)...`
+                  : 'Saving Application...'
+                : 'Submit Application'}
             </Button>
           </div>
         </form>

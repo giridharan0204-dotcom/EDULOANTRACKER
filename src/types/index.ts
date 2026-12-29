@@ -35,6 +35,17 @@ export interface AuthorizedOfficer {
   createdAt: Timestamp | null;
 }
 
+export type BonafideMimeType = 'application/pdf' | 'image/jpeg' | 'image/png';
+
+export interface BonafideCertificate {
+  fileName: string;
+  fileType: BonafideMimeType;
+  fileSize: number;
+  storagePath: string;
+  downloadUrl: string;
+  uploadedAt: string;
+}
+
 export interface LoanApplication {
   applicationId: string;
   studentId: string;
@@ -51,6 +62,7 @@ export interface LoanApplication {
   status: LoanStatus;
   remarks: string;
   eligibilityBand: EligibilityBand;
+  bonafideCertificate?: BonafideCertificate | null;
   createdAt: Timestamp | null;
   updatedAt: Timestamp | null;
 }
@@ -77,6 +89,7 @@ export interface LoanApplicationInput {
   loanAmount: number;
   tenure: number;
   purpose: string;
+  bonafideCertificate?: BonafideCertificate;
 }
 
 export interface EligibilityResult {

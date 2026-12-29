@@ -1,10 +1,17 @@
-import { EligibilityBand, type EligibilityResult, type EmiResult, type LoanApplicationInput } from '../types';
+import {
+  EligibilityBand,
+  type BonafideMimeType,
+  type EligibilityResult,
+  type EmiResult,
+  type LoanApplicationInput,
+} from '../types';
 import type { Timestamp } from 'firebase/firestore';
 
 // --- Schema Constants Synced Verbatim with firebase-blueprint.json ---
 export const SCHEMA_LIMITS = {
   idPattern: /^[a-zA-Z0-9_\-]+$/,
   emailPattern: /^[^\s@]+@[^\s@]+\.[^\s@]+$/,
+  httpsUrlPattern: /^https:\/\/.+/,
   uidMax: 128,
   nameMin: 1,
   nameMax: 100,
@@ -29,7 +36,21 @@ export const SCHEMA_LIMITS = {
   purposeMin: 5,
   purposeMax: 500,
   remarksMax: 1000,
+  certFileNameMax: 200,
+  certMaxBytes: 5 * 1024 * 1024, // 5 MB
+  certStoragePathMax: 350,
+  certDownloadUrlMax: 2048,
 } as const;
+
+export const BONAFIDE_ALLOWED_EXTENSIONS = ['pdf', 'jpg', 'jpeg', 'png'] as const;
+export const BONAFIDE_ALLOWED_MIME_TYPES: BonafideMimeType[] = [
+  'application/pdf',
+  'image/jpeg',
+  'image/png',
+];
+
+export const BONAFIDE_ACCEPT_ATTR =
+  '.pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png';
 
 export const BOOTSTRAPPED_ADMIN_EMAIL = 'giridharan0204@gmail.com';
 
@@ -341,4 +362,94 @@ export function timestampToMillis(ts: Timestamp | null | undefined): number {
   } catch {
     return 0;
   }
+}
+
+export function getFileExtension(fileName: string): string {
+  const parts = fileName.trim().toLowerCase().split('.');
+  return parts.length > 1 ? parts[parts.length - 1] : '';
+}
+
+export function resolveBonafideMimeType(file: File): BonafideMimeType | null {
+  const ext = getFileExtension(file.name);
+  const type = (file.type || '').toLowerCase();
+
+  if (type === 'application/pdf' || ext === 'pdf') {
+    if (type && type !== 'application/pdf') return null;
+    if (ext && ext !== 'pdf') return null;
+    return 'application/pdf';
+  }
+  if (type === 'image/jpeg' || ext === 'jpg' || ext === 'jpeg') {
+    if (type && type !== 'image/jpeg' && type !== 'image/jpg') return null;
+    if (ext && ext !== 'jpg' && ext !== 'jpeg') return null;
+    return 'image/jpeg';
+  }
+  if (type === 'image/png' || ext === 'png') {
+    if (type && type !== 'image/png') return null;
+    if (ext && ext !== 'png') return null;
+    return 'image/png';
+  }
+  return null;
+}
+
+export function validateBonafideFile(file: File | null | undefined): {
+  valid: boolean;
+  error?: string;
+  mimeType?: BonafideMimeType;
+} {
+  if (!file) {
+    return {
+      valid: false,
+      error: 'Please upload your Bonafide Certificate (PDF, JPG, JPEG, or PNG, max 5 MB).',
+    };
+  }
+
+  const ext = getFileExtension(file.name);
+  const allowedExt = (BONAFIDE_ALLOWED_EXTENSIONS as readonly string[]).includes(ext);
+  const mimeType = resolveBonafideMimeType(file);
+
+  if (!allowedExt || !mimeType) {
+    return {
+      valid: false,
+      error: `Invalid file format${ext ? ` (.${ext})` : ''}. Please upload a PDF, JPG, JPEG, or PNG file.`,
+    };
+  }
+
+  if (file.size <= 0) {
+    return {
+      valid: false,
+      error: 'The selected file is empty (0 bytes). Please choose a valid certificate.',
+    };
+  }
+
+  if (file.size > SCHEMA_LIMITS.certMaxBytes) {
+    return {
+      valid: false,
+      error: `File size (${formatFileSize(file.size)}) exceeds the 5 MB maximum limit. Please upload a smaller file.`,
+    };
+  }
+
+  return { valid: true, mimeType };
+}
+
+export function sanitizeFileName(fileName: string, maxLength = 200): string {
+  const cleaned = fileName
+    .trim()
+    .replace(/[/\\]+/g, '_')
+    .replace(/[^a-zA-Z0-9._\- ]+/g, '_')
+    .replace(/\s+/g, '_');
+  const dotIdx = cleaned.lastIndexOf('.');
+  if (dotIdx <= 0) {
+    return (cleaned || 'bonafide_certificate').slice(0, maxLength);
+  }
+  const base = cleaned.slice(0, dotIdx);
+  const ext = cleaned.slice(dotIdx).toLowerCase();
+  const maxBase = Math.max(1, maxLength - ext.length);
+  return `${base.slice(0, maxBase)}${ext}`;
+}
+
+export function formatFileSize(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return '0 B';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }

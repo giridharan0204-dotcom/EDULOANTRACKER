@@ -3,7 +3,10 @@ import type { User } from 'firebase/auth';
 import {
   CheckCircle2,
   Clock,
+  Download,
+  Eye,
   FileSearch,
+  FileText,
   History,
   Loader2,
   MessageSquare,
@@ -18,6 +21,7 @@ import {
 import {
   estimateLoanEligibility,
   formatCurrency,
+  formatFileSize,
   formatTimestamp,
   SCHEMA_LIMITS,
 } from '../lib/validation';
@@ -25,10 +29,12 @@ import {
   subscribeToApplicationHistory,
   updateLoanApplicationReview,
 } from '../services/firestoreService';
+import { downloadBonafideCertificate } from '../services/storageService';
 import { getFriendlyErrorMessage } from '../firebase/config';
 import { EligibilityLabel, StatusBadge } from './StatusBadge';
 import { ConfirmDialog } from './ConfirmDialog';
 import { ApplicationProgressTracker } from './ApplicationProgressTracker';
+import { CertificateViewerModal } from './CertificateViewerModal';
 import { Button } from './ui';
 
 interface ApplicationDetailModalProps {
@@ -54,6 +60,8 @@ export const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
   const [historyLoading, setHistoryLoading] = useState(false);
   const [remarks, setRemarks] = useState('');
   const [saving, setSaving] = useState(false);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [downloadingCert, setDownloadingCert] = useState(false);
   const [pendingAction, setPendingAction] = useState<{
     newStatus: LoanStatus;
     title: string;
@@ -123,6 +131,27 @@ export const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
       onNotify('error', 'Update failed', getFriendlyErrorMessage(err));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const certificate = application.bonafideCertificate || null;
+  const isCertImage =
+    certificate?.fileType === 'image/jpeg' || certificate?.fileType === 'image/png';
+
+  const handleDownloadCertificate = async () => {
+    if (!certificate || downloadingCert) return;
+    setDownloadingCert(true);
+    try {
+      const outcome = await downloadBonafideCertificate(certificate);
+      onNotify(
+        'success',
+        outcome === 'downloaded' ? 'Download started' : 'Opened certificate',
+        certificate.fileName
+      );
+    } catch (err) {
+      onNotify('error', 'Download failed', getFriendlyErrorMessage(err));
+    } finally {
+      setDownloadingCert(false);
     }
   };
 
@@ -266,6 +295,74 @@ export const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
                   </div>
                 )}
               </div>
+            </div>
+
+            {/* Bonafide Certificate Section */}
+            <div className="pt-5 border-t border-[var(--border-default)]">
+              <h3 className="text-xs font-semibold text-[var(--text-muted)] mb-3">
+                Bonafide Certificate
+              </h3>
+              {certificate ? (
+                <div className="rounded-2xl border border-[var(--border-default)] bg-[var(--surface-secondary)] p-4 flex flex-col sm:flex-row sm:items-center gap-4">
+                  <button
+                    type="button"
+                    onClick={() => setViewerOpen(true)}
+                    aria-label={`View ${certificate.fileName}`}
+                    className="w-full sm:w-20 h-24 sm:h-16 rounded-xl border border-[var(--border-default)] bg-[var(--surface-primary)] overflow-hidden shrink-0 flex items-center justify-center group focus-visible:outline-2 focus-visible:outline-[var(--accent)]"
+                  >
+                    {isCertImage ? (
+                      <img
+                        src={certificate.downloadUrl}
+                        alt={`Bonafide Certificate for ${application.studentName}`}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform"
+                      />
+                    ) : (
+                      <div className="flex flex-col items-center justify-center gap-0.5 text-[var(--semantic-error-text)]">
+                        <FileText className="w-6 h-6" aria-hidden="true" />
+                        <span className="text-[10px] font-mono font-bold">PDF</span>
+                      </div>
+                    )}
+                  </button>
+
+                  <div className="flex-1 min-w-0">
+                    <p className="text-sm font-semibold text-[var(--text-primary)] truncate">
+                      {certificate.fileName}
+                    </p>
+                    <p className="mt-0.5 text-xs text-[var(--text-secondary)] font-mono tabular-nums">
+                      {certificate.fileType === 'application/pdf'
+                        ? 'PDF Document'
+                        : certificate.fileType === 'image/png'
+                          ? 'PNG Image'
+                          : 'JPEG Image'}{' '}
+                      · {formatFileSize(certificate.fileSize)}
+                    </p>
+                  </div>
+
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      icon={<Eye className="w-3.5 h-3.5" aria-hidden="true" />}
+                      onClick={() => setViewerOpen(true)}
+                    >
+                      View Certificate
+                    </Button>
+                    <Button
+                      variant="primary"
+                      size="sm"
+                      loading={downloadingCert}
+                      icon={<Download className="w-3.5 h-3.5" aria-hidden="true" />}
+                      onClick={() => void handleDownloadCertificate()}
+                    >
+                      {downloadingCert ? 'Downloading...' : 'Download'}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="rounded-xl border border-dashed border-[var(--border-default)] bg-[var(--surface-secondary)] px-4 py-3.5 text-xs text-[var(--text-muted)]">
+                  No Bonafide Certificate attached (legacy or sample application).
+                </div>
+              )}
             </div>
 
             {/* Officer Review Controls */}
@@ -448,6 +545,20 @@ export const ApplicationDetailModal: React.FC<ApplicationDetailModalProps> = ({
           if (pendingAction) void executeUpdate(pendingAction.newStatus);
         }}
       />
+
+      {certificate && (
+        <CertificateViewerModal
+          open={viewerOpen}
+          title={`Bonafide Certificate · ${application.studentName}`}
+          url={certificate.downloadUrl}
+          fileName={certificate.fileName}
+          fileType={certificate.fileType}
+          fileSizeLabel={formatFileSize(certificate.fileSize)}
+          onClose={() => setViewerOpen(false)}
+          onDownload={() => void handleDownloadCertificate()}
+          downloading={downloadingCert}
+        />
+      )}
     </>
   );
 };

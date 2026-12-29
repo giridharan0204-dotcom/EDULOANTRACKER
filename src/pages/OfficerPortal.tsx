@@ -18,6 +18,8 @@ import {
   CheckCircle2,
   Clock,
   Database,
+  Download,
+  Eye,
   FileSpreadsheet,
   FileText,
   GraduationCap,
@@ -48,6 +50,7 @@ import {
   BOOTSTRAPPED_ADMIN_EMAIL,
   formatCompactCurrency,
   formatCurrency,
+  formatFileSize,
   formatTimestamp,
 } from '../lib/validation';
 import {
@@ -59,6 +62,7 @@ import {
   subscribeToOfficers,
   updateLoanApplicationReview,
 } from '../services/firestoreService';
+import { downloadBonafideCertificate } from '../services/storageService';
 import {
   firebaseProjectId,
   firestoreDatabaseId,
@@ -68,6 +72,7 @@ import { useTheme } from '../context/ThemeContext';
 import { EduFinLogo } from '../components/EduFinLogo';
 import { EligibilityLabel, StatusBadge } from '../components/StatusBadge';
 import { ApplicationDetailModal } from '../components/ApplicationDetailModal';
+import { CertificateViewerModal } from '../components/CertificateViewerModal';
 import { EmiCalculator } from '../components/EmiCalculator';
 import { EligibilityEstimator } from '../components/EligibilityEstimator';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -133,6 +138,8 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'All' | LoanStatus>('All');
   const [selectedApp, setSelectedApp] = useState<LoanApplication | null>(null);
+  const [viewerApp, setViewerApp] = useState<LoanApplication | null>(null);
+  const [downloadingCertId, setDownloadingCertId] = useState<string | null>(null);
 
   const [quickDecision, setQuickDecision] = useState<{
     application: LoanApplication;
@@ -148,6 +155,24 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
   const [revokingOfficer, setRevokingOfficer] = useState(false);
   const [seeding, setSeeding] = useState(false);
   const [activeTool, setActiveTool] = useState<'emi' | 'eligibility'>('emi');
+
+  const handleDownloadCertificate = async (app: LoanApplication) => {
+    const cert = app.bonafideCertificate;
+    if (!cert || downloadingCertId) return;
+    setDownloadingCertId(app.applicationId);
+    try {
+      const outcome = await downloadBonafideCertificate(cert);
+      onNotify(
+        'success',
+        outcome === 'downloaded' ? 'Download started' : 'Opened certificate',
+        `${app.studentName} · ${cert.fileName}`
+      );
+    } catch (err) {
+      onNotify('error', 'Download failed', getFriendlyErrorMessage(err));
+    } finally {
+      setDownloadingCertId(null);
+    }
+  };
 
   useEffect(() => {
     setLoadingApps(true);
@@ -807,6 +832,7 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
                           <th className="py-3 px-4 whitespace-nowrap">Student</th>
                           <th className="py-3 px-4 whitespace-nowrap">Institution</th>
                           <th className="py-3 px-4 text-right whitespace-nowrap">Requested</th>
+                          <th className="py-3 px-4 whitespace-nowrap">Certificate</th>
                           <th className="py-3 px-4 whitespace-nowrap">Status</th>
                           <th className="py-3 px-6 text-right whitespace-nowrap">Actions</th>
                         </tr>
@@ -831,6 +857,38 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
                             </td>
                             <td className="py-3.5 px-4 text-right font-mono tabular-nums font-semibold text-[var(--text-primary)] whitespace-nowrap">
                               {formatCurrency(app.loanAmount)}
+                            </td>
+                            <td className="py-3.5 px-4 whitespace-nowrap">
+                              {app.bonafideCertificate ? (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setViewerApp(app)}
+                                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-lg border border-[var(--border-default)] bg-[var(--surface-primary)] hover:bg-[var(--surface-elevated)] transition-colors"
+                                    style={{ color: 'var(--accent-soft-text)' }}
+                                    title={`View ${app.bonafideCertificate.fileName}`}
+                                  >
+                                    <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>View</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={downloadingCertId === app.applicationId}
+                                    onClick={() => void handleDownloadCertificate(app)}
+                                    className="p-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--surface-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] transition-colors disabled:opacity-50"
+                                    aria-label={`Download Bonafide Certificate for ${app.studentName}`}
+                                    title={`Download ${app.bonafideCertificate.fileName}`}
+                                  >
+                                    {downloadingCertId === app.applicationId ? (
+                                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                                    ) : (
+                                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                                    )}
+                                  </button>
+                                </div>
+                              ) : (
+                                <span className="text-xs text-[var(--text-muted)]">—</span>
+                              )}
                             </td>
                             <td className="py-3.5 px-4 whitespace-nowrap">
                               <StatusBadge status={app.status} />
@@ -971,6 +1029,7 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
                           <th className="py-3 px-4 text-right whitespace-nowrap">Family Income</th>
                           <th className="py-3 px-4 text-right whitespace-nowrap">Loan Amount</th>
                           <th className="py-3 px-4 whitespace-nowrap">Pre-Check</th>
+                          <th className="py-3 px-4 whitespace-nowrap">Bonafide</th>
                           <th className="py-3 px-4 whitespace-nowrap">Status</th>
                           <th className="py-3 px-5 text-right whitespace-nowrap">Actions</th>
                         </tr>
@@ -1003,6 +1062,38 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
                             </td>
                             <td className="py-3.5 px-4 whitespace-nowrap">
                               <EligibilityLabel band={app.eligibilityBand} />
+                            </td>
+                            <td className="py-3.5 px-4 whitespace-nowrap">
+                              {app.bonafideCertificate ? (
+                                <div className="inline-flex items-center gap-1.5">
+                                  <button
+                                    type="button"
+                                    onClick={() => setViewerApp(app)}
+                                    className="inline-flex items-center gap-1 px-2 py-1 text-xs font-semibold rounded-lg border border-[var(--border-default)] bg-[var(--surface-primary)] hover:bg-[var(--surface-elevated)] transition-colors"
+                                    style={{ color: 'var(--accent-soft-text)' }}
+                                    title={`View ${app.bonafideCertificate.fileName}`}
+                                  >
+                                    <Eye className="w-3.5 h-3.5" aria-hidden="true" />
+                                    <span>View</span>
+                                  </button>
+                                  <button
+                                    type="button"
+                                    disabled={downloadingCertId === app.applicationId}
+                                    onClick={() => void handleDownloadCertificate(app)}
+                                    className="p-1.5 rounded-lg border border-[var(--border-default)] bg-[var(--surface-primary)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--surface-elevated)] transition-colors disabled:opacity-50"
+                                    aria-label={`Download Bonafide Certificate for ${app.studentName}`}
+                                    title={`Download ${app.bonafideCertificate.fileName}`}
+                                  >
+                                    {downloadingCertId === app.applicationId ? (
+                                      <Loader2 className="w-3.5 h-3.5 animate-spin" aria-hidden="true" />
+                                    ) : (
+                                      <Download className="w-3.5 h-3.5" aria-hidden="true" />
+                                    )}
+                                  </button>
+                                </div>
+                              ) : (
+                                <span className="text-xs text-[var(--text-muted)]">Not attached</span>
+                              )}
                             </td>
                             <td className="py-3.5 px-4 whitespace-nowrap">
                               <StatusBadge status={app.status} />
@@ -1266,6 +1357,9 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
                   <li>
                     · Immutable server timestamps (<span className="font-mono text-xs">request.time</span>), strict schema allowlists (<span className="font-mono text-xs">hasOnly</span>), and atomic statusHistory logging.
                   </li>
+                  <li>
+                    · Bonafide Certificates are stored privately in Firebase Storage (<span className="font-mono text-xs">storage.rules</span>) with PDF/JPG/JPEG/PNG and 5 MB enforcement, readable only by the applicant and authorized bank officers.
+                  </li>
                 </ul>
               </Card>
             </div>
@@ -1317,6 +1411,20 @@ export const OfficerPortal: React.FC<OfficerPortalProps> = ({
         onCancel={() => setOfficerToRevoke(null)}
         onConfirm={() => void handleConfirmRevoke()}
       />
+
+      {viewerApp?.bonafideCertificate && (
+        <CertificateViewerModal
+          open={Boolean(viewerApp)}
+          title={`Bonafide Certificate · ${viewerApp.studentName}`}
+          url={viewerApp.bonafideCertificate.downloadUrl}
+          fileName={viewerApp.bonafideCertificate.fileName}
+          fileType={viewerApp.bonafideCertificate.fileType}
+          fileSizeLabel={formatFileSize(viewerApp.bonafideCertificate.fileSize)}
+          onClose={() => setViewerApp(null)}
+          onDownload={() => void handleDownloadCertificate(viewerApp)}
+          downloading={downloadingCertId === viewerApp.applicationId}
+        />
+      )}
     </div>
   );
 };

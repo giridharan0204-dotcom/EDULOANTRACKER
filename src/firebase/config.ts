@@ -2,6 +2,7 @@ export {
   app,
   auth,
   db,
+  storage,
   firebaseConfig,
   firebaseProjectId,
   firestoreDatabaseId,

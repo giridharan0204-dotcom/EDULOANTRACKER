@@ -1,0 +1,65 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // --- Reusable Hardened Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedUser() &&
+        'email' in request.auth.token &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'giridharan0204@gmail.com';
+    }
+
+    function isOfficer() {
+      return isBootstrappedAdmin() || (
+        isVerifiedUser() &&
+        firestore.exists(/databases/(default)/documents/officers/$(request.auth.uid))
+      );
+    }
+
+    function isValidCertificateUpload() {
+      return request.resource != null &&
+        request.resource.size > 0 &&
+        request.resource.size <= 5 * 1024 * 1024 &&
+        request.resource.contentType in [
+          'application/pdf',
+          'image/jpeg',
+          'image/png'
+        ];
+    }
+
+    // --- Bonafide Certificates ---
+    // Path: bonafideCertificates/{studentUid}/{applicationId}/{fileName}
+    match /bonafideCertificates/{studentUid}/{applicationId}/{fileName} {
+      // Only the owning student or authorized bank officers may view/download
+      allow read: if isSignedIn() && (
+        request.auth.uid == studentUid || isOfficer()
+      );
+
+      // Only the verified owning student may upload valid PDF/JPG/JPEG/PNG <= 5 MB
+      allow create: if isVerifiedUser() &&
+        request.auth.uid == studentUid &&
+        isValidCertificateUpload();
+
+      // Prevent overwriting submitted certificates to protect audit integrity
+      allow update: if false;
+
+      // Allow owner cleanup (e.g., if Firestore commit fails) or admin removal
+      allow delete: if isVerifiedUser() && (
+        request.auth.uid == studentUid || isBootstrappedAdmin()
+      );
+    }
+
+    // Global Safety Net: Default-deny all other Storage paths
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

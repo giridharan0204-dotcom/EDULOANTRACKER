@@ -176,6 +176,56 @@
           "description": "Illustrative rule-based eligibility band computed at submission.",
           "enum": ["Strong", "Moderate", "Review Required"]
         },
+        "bonafideCertificate": {
+          "type": "object",
+          "description": "Metadata and Firebase Storage reference for the student's mandatory Bonafide Certificate (PDF, JPG, JPEG, or PNG, max 5 MB). Optional on legacy/seeded records.",
+          "properties": {
+            "fileName": {
+              "type": "string",
+              "description": "Sanitized original filename of the uploaded certificate.",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "fileType": {
+              "type": "string",
+              "description": "Validated MIME type of the uploaded certificate.",
+              "enum": ["application/pdf", "image/jpeg", "image/png"]
+            },
+            "fileSize": {
+              "type": "number",
+              "description": "File size in bytes (1 to 5242880)."
+            },
+            "storagePath": {
+              "type": "string",
+              "description": "Firebase Storage path under bonafideCertificates/{studentUid}/{applicationId}/.",
+              "minLength": 1,
+              "maxLength": 350,
+              "pattern": "^bonafideCertificates/.*"
+            },
+            "downloadUrl": {
+              "type": "string",
+              "description": "HTTPS Firebase Storage download URL for authorized preview and download.",
+              "minLength": 1,
+              "maxLength": 2048,
+              "pattern": "^https://.*"
+            },
+            "uploadedAt": {
+              "type": "string",
+              "format": "date-time",
+              "description": "ISO timestamp when the certificate finished uploading.",
+              "minLength": 10,
+              "maxLength": 40
+            }
+          },
+          "required": [
+            "fileName",
+            "fileType",
+            "fileSize",
+            "storagePath",
+            "downloadUrl",
+            "uploadedAt"
+          ]
+        },
         "createdAt": {
           "type": "string",
           "format": "date-time",
